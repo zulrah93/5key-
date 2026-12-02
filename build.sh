@@ -1,0 +1,1 @@
+clang++ src/main.cpp -o bin/5key++ -O3 -cxx-isysteminclude -Wall --std=c++23  -lraylib -I /opt/homebrew/Cellar/raylib/6.2/include -L /opt/homebrew/Cellar/raylib/6.2/lib

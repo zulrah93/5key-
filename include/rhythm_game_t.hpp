@@ -1,0 +1,70 @@
+#ifndef GAME_HPP
+#define GAME_HPP
+
+#include "raylib.h"
+#include <cstddef>
+#include <cstdint>
+
+static constexpr size_t SCREEN_WIDTH{800};
+static constexpr size_t SCREEN_HEIGHT{800};
+static constexpr size_t LARGE_TEXT_FONT{80};
+static constexpr size_t MEDIUM_TEXT_FONT{40};
+static constexpr size_t REGULAR_TEXT_FONT{16};
+static constexpr size_t MENU_X_POSITION{800/3};
+static constexpr size_t MENU_Y_TITLE_POSITION{40};
+
+enum game_state_t : uint8_t {
+    menu = 0,
+    song_selection = 2,
+    playing = 2,
+    scoring_screen = 3
+};
+
+enum menu_options_t : uint8_t {
+    start_song_selection = 0,
+    exit = 1
+};
+
+class rhythm_game_t {
+public:
+    rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection}, m_key_down{false} {
+        LoadFont("assets/GohuFontuni14NerdFont-Regular.ttf");
+    }
+
+    void on_update() {
+        if (!m_key_down && IsKeyDown(KEY_UP)) {
+            m_current_selected_option++;
+            if  (m_current_selected_option >= 2) {
+                m_current_selected_option = menu_options_t::start_song_selection;
+            }
+            m_key_down = true;
+        }
+        else if (!m_key_down && IsKeyDown(KEY_DOWN)) {
+            if (m_current_selected_option == menu_options_t::start_song_selection) {
+                m_current_selected_option = menu_options_t::exit;
+            }
+            else {
+                m_current_selected_option--;
+            }
+            m_key_down = true;
+        }
+
+        if (IsKeyUp(KEY_DOWN) && IsKeyUp(KEY_UP)) {
+            m_key_down = false;
+        }
+    }
+    void on_render() {
+        if (m_game_state == game_state_t::menu) {
+            DrawText("5key++", MENU_X_POSITION, MENU_Y_TITLE_POSITION, LARGE_TEXT_FONT, PURPLE);
+            DrawText("Start Song Selection",
+                        MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250, MEDIUM_TEXT_FONT, (m_current_selected_option == menu_options_t::start_song_selection) ? PINK : BLACK);
+            DrawText("Exit", MENU_X_POSITION + 80, MENU_Y_TITLE_POSITION + 300 + 40, MEDIUM_TEXT_FONT, (m_current_selected_option == menu_options_t::exit) ? PINK : BLACK);
+        }
+    }
+private:
+    game_state_t m_game_state;
+    uint8_t m_current_selected_option;
+    bool m_key_down;
+};
+
+#endif
