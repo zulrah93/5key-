@@ -1,3 +1,2 @@
 # WIP Screenshots
-
-<img width="1824" height="1864" alt="image" src="https://github.com/user-attachments/assets/63048634-1d5a-4083-8768-ef3410d0ad7e" />
+<img width="3040" height="1862" alt="image" src="https://github.com/user-attachments/assets/69113ea6-aa53-4cf3-8ca5-58851b0e0a2b" />
