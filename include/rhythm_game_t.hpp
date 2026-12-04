@@ -30,10 +30,18 @@ class rhythm_game_t {
 public:
     rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection}, m_key_down{false} {
         m_font = LoadFont("assets/GohuFontuni14NerdFont-Regular.ttf");
+        // Arrows
+        m_center_arrow_texture = LoadTexture("assets/center.png");
         m_left_down_arrow_texture = LoadTexture("assets/left_down.png");
         m_right_down_arrow_texture = LoadTexture("assets/right_down.png");
         m_left_up_arrow_texture = LoadTexture("assets/left_up.png");
         m_right_up_arrow_texture = LoadTexture("assets/right_up.png");
+        // Receptacles
+        m_center_arrow_rec_texture = LoadTexture("assets/center_receptacle.png");
+        m_left_down_arrow_rec_texture = LoadTexture("assets/left_down_receptacle.png");
+        m_right_down_arrow_rec_texture = LoadTexture("assets/right_down_receptacle.png");
+        m_left_up_arrow_rec_texture = LoadTexture("assets/left_up_receptacle.png");
+        m_right_up_arrow_rec_texture = LoadTexture("assets/right_up_receptacle.png");
     }
 
     void on_update() {
@@ -54,39 +62,68 @@ public:
             m_key_down = true;
         }
 
+        if (IsKeyPressed(KEY_ENTER)) {
+            switch (m_current_selected_option) {
+                case menu_options_t::start_song_selection: {
+                    m_game_state = game_state_t::playing;
+                    break;
+                }
+                case menu_options_t::exit: {
+                    CloseWindow();
+                    break;
+                }
+            }
+        }
+
         if (IsKeyUp(KEY_DOWN) && IsKeyUp(KEY_UP)) {
             m_key_down = false;
         }
     }
     void on_render() {
         DrawFPS(0, 0);
-        if (m_game_state == game_state_t::menu) {
+        switch (m_game_state) {
+            case game_state_t::menu: {
 
-            //Draw menu
-            DrawTextEx(m_font, "5key++", {MENU_X_POSITION, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
-            DrawTextEx(m_font, "Start Song Selection",
-                        {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250},
-                        MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? DARKBLUE : BLACK);
-            DrawTextEx(m_font, "Exit", {MENU_X_POSITION + 80, MENU_Y_TITLE_POSITION + 300 + 40},
-                        MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit) ? DARKBLUE : BLACK);
+                //Draw menu
+                DrawTextEx(m_font, "5key++", {MENU_X_POSITION, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
+                DrawTextEx(m_font, "Start Song Selection",
+                            {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250},
+                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? DARKBLUE : BLACK);
+                DrawTextEx(m_font, "Exit", {MENU_X_POSITION + 80, MENU_Y_TITLE_POSITION + 300 + 40},
+                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit) ? DARKBLUE : BLACK);
 
-            //Draw arrows for visual appeal
-            DrawTexture(m_left_up_arrow_texture, 10, 50, WHITE);
-            DrawTexture(m_right_up_arrow_texture, SCREEN_WIDTH - 100, 50, WHITE);
-            DrawTexture(m_left_down_arrow_texture, 10,  SCREEN_HEIGHT - 200, WHITE);
-            DrawTexture(m_right_down_arrow_texture, SCREEN_WIDTH - 100, SCREEN_HEIGHT - 200, WHITE);
-
-        }
+                //Draw arrows for visual appeal
+                DrawTexture(m_left_up_arrow_texture, 10, 50, WHITE);
+                DrawTexture(m_right_up_arrow_texture, SCREEN_WIDTH - 100, 50, WHITE);
+                DrawTexture(m_left_down_arrow_texture, 10,  SCREEN_HEIGHT - 200, WHITE);
+                DrawTexture(m_right_down_arrow_texture, SCREEN_WIDTH - 100, SCREEN_HEIGHT - 200, WHITE);
+                break;
+            }
+            case game_state_t::playing: {
+                DrawTexture(m_left_down_arrow_rec_texture, SCREEN_WIDTH / 3, 50, WHITE);
+                DrawTexture(m_left_up_arrow_rec_texture, (SCREEN_WIDTH / 3) + 100, 50, WHITE);
+                DrawTexture(m_center_arrow_rec_texture, (SCREEN_WIDTH / 3) +  180, 50, WHITE);
+                DrawTexture(m_right_down_arrow_rec_texture, (SCREEN_WIDTH / 3) +  260,  50, WHITE);
+                DrawTexture(m_right_up_arrow_rec_texture, (SCREEN_WIDTH / 3) +  340, 50, WHITE);
+                break;
+            }
+        };
     }
 private:
     game_state_t m_game_state;
     uint8_t m_current_selected_option;
     bool m_key_down;
     Font m_font;
+    Texture2D m_center_arrow_texture;
     Texture2D m_left_up_arrow_texture;
     Texture2D m_right_up_arrow_texture;
     Texture2D m_left_down_arrow_texture;
     Texture2D m_right_down_arrow_texture;
+    Texture2D m_center_arrow_rec_texture;
+    Texture2D m_left_up_arrow_rec_texture;
+    Texture2D m_right_up_arrow_rec_texture;
+    Texture2D m_left_down_arrow_rec_texture;
+    Texture2D m_right_down_arrow_rec_texture;
 };
 
 #endif
