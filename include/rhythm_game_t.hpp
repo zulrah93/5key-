@@ -2,12 +2,13 @@
 #define GAME_HPP
 
 #include "raylib.h"
-#include <cstddef>
-#include <cstdint>
+#include <chrono>
+#include <iostream>
 
 //1408 x 881
 static constexpr size_t SCREEN_WIDTH{1408};
 static constexpr size_t SCREEN_HEIGHT{881};
+static constexpr size_t TARGET_FRAMERATE{60};
 static constexpr size_t LARGE_TEXT_FONT{80};
 static constexpr size_t MEDIUM_TEXT_FONT{40};
 static constexpr size_t REGULAR_TEXT_FONT{16};
@@ -23,12 +24,13 @@ enum game_state_t : uint8_t {
 
 enum menu_options_t : uint8_t {
     start_song_selection = 0,
-    exit = 1
+    exit_game = 1
 };
 
 class rhythm_game_t {
 public:
-    rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection}, m_key_down{false} {
+    rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection},
+                                                                                m_key_down{false}, m_current_frame_count_ms{}, m_on_beat{0} {
         m_font = LoadFont("assets/GohuFontuni14NerdFont-Regular.ttf");
         // Arrows
         m_center_arrow_texture = LoadTexture("assets/center.png");
@@ -42,44 +44,60 @@ public:
         m_right_down_arrow_rec_texture = LoadTexture("assets/right_down_receptacle.png");
         m_left_up_arrow_rec_texture = LoadTexture("assets/left_up_receptacle.png");
         m_right_up_arrow_rec_texture = LoadTexture("assets/right_up_receptacle.png");
+        m_frame_delta_ms = std::chrono::steady_clock::now();
     }
 
     void on_update() {
-        if (!m_key_down && IsKeyDown(KEY_UP)) {
-            m_current_selected_option++;
-            if  (m_current_selected_option >= 2) {
-                m_current_selected_option = menu_options_t::start_song_selection;
-            }
-            m_key_down = true;
-        }
-        else if (!m_key_down && IsKeyDown(KEY_DOWN)) {
-            if (m_current_selected_option == menu_options_t::start_song_selection) {
-                m_current_selected_option = menu_options_t::exit;
-            }
-            else {
-                m_current_selected_option--;
-            }
-            m_key_down = true;
-        }
-
-        if (IsKeyPressed(KEY_ENTER)) {
-            switch (m_current_selected_option) {
-                case menu_options_t::start_song_selection: {
-                    m_game_state = game_state_t::playing;
-                    break;
+        switch (m_game_state) {
+            case game_state_t::menu: {
+                if (!m_key_down && IsKeyDown(KEY_UP)) {
+                    m_current_selected_option++;
+                    if  (m_current_selected_option >= 2) {
+                        m_current_selected_option = menu_options_t::start_song_selection;
+                    }
+                    m_key_down = true;
                 }
-                case menu_options_t::exit: {
-                    CloseWindow();
-                    break;
+                else if (!m_key_down && IsKeyDown(KEY_DOWN)) {
+                    if (m_current_selected_option == menu_options_t::start_song_selection) {
+                        m_current_selected_option = menu_options_t::exit_game;
+                    }
+                    else {
+                        m_current_selected_option--;
+                    }
+                    m_key_down = true;
                 }
-            }
-        }
 
-        if (IsKeyUp(KEY_DOWN) && IsKeyUp(KEY_UP)) {
-            m_key_down = false;
+                if (IsKeyPressed(KEY_ENTER)) {
+                    switch (m_current_selected_option) {
+                        case menu_options_t::start_song_selection: {
+                            m_game_state = game_state_t::playing;
+                            break;
+                        }
+                        case menu_options_t::exit_game: {
+                            CloseWindow();
+                            break;
+                        }
+                    }
+                }
+
+                if (IsKeyUp(KEY_DOWN) && IsKeyUp(KEY_UP)) {
+                    m_key_down = false;
+                }
+                break;
+            }
+            case game_state_t::playing: {
+
+                break;
+            }
+            default: {
+                break;
+            }
         }
     }
     void on_render() {
+        uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_frame_delta_ms).count();
+        m_frame_delta_ms = std::chrono::steady_clock::now();
+        m_current_frame_count_ms += ms_since_last_frame;
         DrawFPS(0, 0);
         switch (m_game_state) {
             case game_state_t::menu: {
@@ -90,7 +108,7 @@ public:
                             {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250},
                             MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? DARKBLUE : BLACK);
                 DrawTextEx(m_font, "Exit", {MENU_X_POSITION + 80, MENU_Y_TITLE_POSITION + 300 + 40},
-                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit) ? DARKBLUE : BLACK);
+                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit_game) ? DARKBLUE : BLACK);
 
                 //Draw arrows for visual appeal
                 DrawTexture(m_left_up_arrow_texture, 10, 50, WHITE);
@@ -105,6 +123,20 @@ public:
                 DrawTexture(m_center_arrow_rec_texture, (SCREEN_WIDTH / 3) +  180, 50, WHITE);
                 DrawTexture(m_right_down_arrow_rec_texture, (SCREEN_WIDTH / 3) +  260,  50, WHITE);
                 DrawTexture(m_right_up_arrow_rec_texture, (SCREEN_WIDTH / 3) +  340, 50, WHITE);
+
+                if (m_on_beat >= 0) {
+                    DrawTexture(m_center_arrow_rec_texture, (SCREEN_WIDTH / 2), (SCREEN_HEIGHT / 2), WHITE);
+                    m_on_beat--;
+                }
+
+                const double TEST_BPM{160.0};
+                if (m_current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / TEST_BPM))) {
+                    m_current_frame_count_ms = 0;
+                    m_on_beat = 5;
+                }
+                break;
+            }
+            default: {
                 break;
             }
         };
@@ -124,6 +156,9 @@ private:
     Texture2D m_right_up_arrow_rec_texture;
     Texture2D m_left_down_arrow_rec_texture;
     Texture2D m_right_down_arrow_rec_texture;
+    std::chrono::time_point<std::chrono::steady_clock> m_frame_delta_ms;
+    uint16_t m_current_frame_count_ms;
+    int16_t m_on_beat;
 };
 
 #endif

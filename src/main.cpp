@@ -3,7 +3,7 @@
 int main(int argument_count, char** arguments)
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "5Key++");
-    SetTargetFPS(60);
+    SetTargetFPS(TARGET_FRAMERATE);
 
     rhythm_game_t game;
     
