@@ -44,7 +44,15 @@ public:
         m_right_down_arrow_rec_texture = LoadTexture("assets/right_down_receptacle.png");
         m_left_up_arrow_rec_texture = LoadTexture("assets/left_up_receptacle.png");
         m_right_up_arrow_rec_texture = LoadTexture("assets/right_up_receptacle.png");
+        //Load Audio
+        InitAudioDevice();
+        m_clap_assist_audio = LoadSound("assets/GameplayAssist clap.ogg");
         m_frame_delta_ms = std::chrono::steady_clock::now();
+    }
+
+    ~rhythm_game_t() {
+        UnloadSound(m_clap_assist_audio);
+        CloseAudioDevice();
     }
 
     void on_update() {
@@ -125,14 +133,15 @@ public:
                 DrawTexture(m_right_up_arrow_rec_texture, (SCREEN_WIDTH / 3) +  340, 50, WHITE);
 
                 if (m_on_beat >= 0) {
-                    DrawTexture(m_center_arrow_rec_texture, (SCREEN_WIDTH / 2), (SCREEN_HEIGHT / 2), WHITE);
+                    DrawTexture(m_center_arrow_rec_texture, (SCREEN_WIDTH / 2) - 50, (SCREEN_HEIGHT / 2) - 80, WHITE);
                     m_on_beat--;
                 }
 
-                const double TEST_BPM{160.0};
+                const double TEST_BPM{222.2};
                 if (m_current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / TEST_BPM))) {
                     m_current_frame_count_ms = 0;
                     m_on_beat = 5;
+                    PlaySound(m_clap_assist_audio);
                 }
                 break;
             }
@@ -145,6 +154,7 @@ private:
     game_state_t m_game_state;
     uint8_t m_current_selected_option;
     bool m_key_down;
+    //TODO: Refactor into  a single type containing all assets
     Font m_font;
     Texture2D m_center_arrow_texture;
     Texture2D m_left_up_arrow_texture;
@@ -156,6 +166,7 @@ private:
     Texture2D m_right_up_arrow_rec_texture;
     Texture2D m_left_down_arrow_rec_texture;
     Texture2D m_right_down_arrow_rec_texture;
+    Sound m_clap_assist_audio;
     std::chrono::time_point<std::chrono::steady_clock> m_frame_delta_ms;
     uint16_t m_current_frame_count_ms;
     int16_t m_on_beat;
