@@ -2,7 +2,6 @@
 #define CHARTS_HPP
 
 #include <string>
-#include <optional>
 
 using chart_id_t = uint16_t;
 
@@ -27,7 +26,7 @@ struct chart_t {
     size_t chart_length;
     double bpm;
     chart_id_t chart_id;
-    note_t* notes; // none is equivalent to rest
+    note_t* notes; // none is equivalent to rest each note has a resolution of 32nd of a beat
 };
 
 void initialize_chart(size_t length, chart_t& new_chart) {
@@ -40,6 +39,31 @@ void free_chart(chart_t& chart) {
     chart.chart_length = 0;
     delete[] chart.notes;
     chart.notes = nullptr;
+}
+
+void initialize_charts(size_t number_of_charts, chart_t* charts) {
+    charts = new chart_t[number_of_charts];
+    //TODO: Setup charts
+}
+
+void deinitlize_charts(chart_t* charts) {
+    if (nullptr == charts) {
+        return;
+    }
+    delete[] charts;
+}
+
+void on_playing_chart(const chart_t* current_playing_chart, uint16_t current_tick) {
+    if (nullptr == current_playing_chart) {
+        return;
+    }
+    if (current_tick >= current_playing_chart->chart_length) {
+        return;
+    }
+    if (is_rest(current_playing_chart->notes[current_tick])) {
+        return;
+    }
+
 }
 
 #endif

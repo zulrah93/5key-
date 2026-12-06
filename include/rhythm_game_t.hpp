@@ -18,13 +18,15 @@ static constexpr size_t MENU_Y_TITLE_POSITION{40};
 enum game_state_t : uint8_t {
     menu = 0,
     song_selection = 2,
-    playing = 2,
-    scoring_screen = 3
+    bpm_test_screen = 2,
+    playing = 3,
+    scoring_screen = 4
 };
 
 enum menu_options_t : uint8_t {
     start_song_selection = 0,
-    exit_game = 1
+    bpm_test = 1,
+    exit_game = 2
 };
 
 class rhythm_game_t {
@@ -58,14 +60,14 @@ public:
     void on_update() {
         switch (m_game_state) {
             case game_state_t::menu: {
-                if (!m_key_down && IsKeyDown(KEY_UP)) {
+                if (!m_key_down && IsKeyDown(KEY_DOWN)) {
                     m_current_selected_option++;
-                    if  (m_current_selected_option >= 2) {
+                    if  (m_current_selected_option >= 3) {
                         m_current_selected_option = menu_options_t::start_song_selection;
                     }
                     m_key_down = true;
                 }
-                else if (!m_key_down && IsKeyDown(KEY_DOWN)) {
+                else if (!m_key_down && IsKeyDown(KEY_UP)) {
                     if (m_current_selected_option == menu_options_t::start_song_selection) {
                         m_current_selected_option = menu_options_t::exit_game;
                     }
@@ -78,7 +80,11 @@ public:
                 if (IsKeyPressed(KEY_ENTER)) {
                     switch (m_current_selected_option) {
                         case menu_options_t::start_song_selection: {
-                            m_game_state = game_state_t::playing;
+                            m_game_state = game_state_t::song_selection;
+                            break;
+                        }
+                        case menu_options_t::bpm_test: {
+                            m_game_state = game_state_t::bpm_test_screen;
                             break;
                         }
                         case menu_options_t::exit_game: {
@@ -95,6 +101,21 @@ public:
             }
             case game_state_t::playing: {
 
+                break;
+            }
+            case game_state_t::bpm_test_screen: {
+                if (IsKeyDown(KEY_DOWN)) {
+                    m_test_bpm -= 0.5;
+                   if (m_test_bpm < 0.0) {
+                       m_test_bpm = 999.0;
+                   }
+                }
+                else if (IsKeyDown(KEY_UP)) {
+                    m_test_bpm += 0.5;
+                    if (m_test_bpm >= 999.0) {
+                        m_test_bpm = 0.0;
+                    }
+                }
                 break;
             }
             default: {
@@ -114,9 +135,11 @@ public:
                 DrawTextEx(m_assets.font, "5key++", {MENU_X_POSITION, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
                 DrawTextEx(m_assets.font, "Start Song Selection",
                             {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250},
-                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? DARKBLUE : BLACK);
-                DrawTextEx(m_assets.font, "Exit", {MENU_X_POSITION + 80, MENU_Y_TITLE_POSITION + 300 + 40},
-                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit_game) ? DARKBLUE : BLACK);
+                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? GREEN : BLACK);
+                DrawTextEx(m_assets.font, "BPM Clap Assist Test", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 40},
+                           MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::bpm_test) ? GREEN : BLACK);
+                DrawTextEx(m_assets.font, "Exit", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 80},
+                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit_game) ? GREEN : BLACK);
 
                 //Draw arrows for visual appeal
                 DrawTexture(m_assets.left_up_arrow_texture, 10, 50, WHITE);
@@ -125,7 +148,7 @@ public:
                 DrawTexture(m_assets.right_down_arrow_texture, SCREEN_WIDTH - 100, SCREEN_HEIGHT - 200, WHITE);
                 break;
             }
-            case game_state_t::playing: {
+            case game_state_t::bpm_test_screen: {
                 DrawTexture(m_assets.left_down_arrow_rec_texture, SCREEN_WIDTH / 3, 50, WHITE);
                 DrawTexture(m_assets.left_up_arrow_rec_texture, (SCREEN_WIDTH / 3) + 100, 50, WHITE);
                 DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) +  180, 50, WHITE);
@@ -138,13 +161,16 @@ public:
                 }
 
 
-                const double TEST_BPM{80};
-                DrawTextEx(m_assets.font, std::format("BPM: {}", TEST_BPM).c_str(), { (SCREEN_WIDTH / 3) + 90,  (SCREEN_HEIGHT / 2) + 80}, MEDIUM_TEXT_FONT, 0.0, BLACK);
-                if (m_current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / TEST_BPM))) {
+
+                DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_test_bpm).c_str(), {200,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
+                if (m_current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / m_test_bpm))) {
                     m_current_frame_count_ms = 0;
                     m_on_beat = 5;
                     PlaySound(m_assets.clap_assist_audio);
                 }
+                break;
+            }
+            case game_state_t::playing: {
                 break;
             }
             default: {
@@ -160,6 +186,7 @@ private:
     std::chrono::time_point<std::chrono::steady_clock> m_frame_delta_ms;
     uint16_t m_current_frame_count_ms;
     int16_t m_on_beat;
+    double m_test_bpm{80.0};
 };
 
 #endif
