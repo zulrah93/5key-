@@ -11,7 +11,7 @@ static constexpr size_t SCREEN_HEIGHT{881};
 static constexpr size_t TARGET_FRAMERATE{60};
 static constexpr size_t LARGE_TEXT_FONT{80};
 static constexpr size_t MEDIUM_TEXT_FONT{40};
-static constexpr size_t REGULAR_TEXT_FONT{16};
+static constexpr size_t REGULAR_TEXT_FONT{20};
 static constexpr size_t MENU_X_POSITION{(SCREEN_WIDTH/3) + 128};
 static constexpr size_t MENU_Y_TITLE_POSITION{40};
 
@@ -19,15 +19,19 @@ enum game_state_t : uint8_t {
     menu = 0,
     song_selection = 2,
     bpm_test_screen = 2,
-    playing = 3,
-    scoring_screen = 4
+    note_playing_test_screen = 3,
+    playing = 4,
+    scoring_screen = 5
 };
 
 enum menu_options_t : uint8_t {
     start_song_selection = 0,
     bpm_test = 1,
-    exit_game = 2
+    note_playing_test = 2,
+    exit_game = 3
 };
+
+static constexpr size_t MENU_OPTION_COUNT{4};
 
 class rhythm_game_t {
 public:
@@ -62,7 +66,7 @@ public:
             case game_state_t::menu: {
                 if (!m_key_down && IsKeyDown(KEY_DOWN)) {
                     m_current_selected_option++;
-                    if  (m_current_selected_option >= 3) {
+                    if  (m_current_selected_option >= MENU_OPTION_COUNT) {
                         m_current_selected_option = menu_options_t::start_song_selection;
                     }
                     m_key_down = true;
@@ -85,6 +89,10 @@ public:
                         }
                         case menu_options_t::bpm_test: {
                             m_game_state = game_state_t::bpm_test_screen;
+                            break;
+                        }
+                        case menu_options_t::note_playing_test: {
+                            m_game_state = game_state_t::note_playing_test_screen;
                             break;
                         }
                         case menu_options_t::exit_game: {
@@ -138,7 +146,9 @@ public:
                             MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? GREEN : BLACK);
                 DrawTextEx(m_assets.font, "BPM Clap Assist Test", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 40},
                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::bpm_test) ? GREEN : BLACK);
-                DrawTextEx(m_assets.font, "Exit", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 80},
+                DrawTextEx(m_assets.font, "Sound Play Note Test", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 80},
+                           MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::note_playing_test) ? GREEN : BLACK);
+                DrawTextEx(m_assets.font, "Exit", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 120},
                             MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit_game) ? GREEN : BLACK);
 
                 //Draw arrows for visual appeal
@@ -160,14 +170,17 @@ public:
                     m_on_beat--;
                 }
 
-
-
                 DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_test_bpm).c_str(), {200,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
                 if (m_current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / m_test_bpm))) {
                     m_current_frame_count_ms = 0;
                     m_on_beat = 5;
                     PlaySound(m_assets.clap_assist_audio);
                 }
+                break;
+            }
+            case game_state_t::note_playing_test_screen: {
+                DrawTextEx(m_assets.font, "Play a note by pressing the letter and a number for example C and 4 to play the note C4 and hold shift for sharp notes.",
+                     {80,(SCREEN_HEIGHT / 2) - 48}, REGULAR_TEXT_FONT, 0.0, PURPLE);
                 break;
             }
             case game_state_t::playing: {
