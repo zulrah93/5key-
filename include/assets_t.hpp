@@ -2,7 +2,6 @@
 #define ASSETS_T_HPP
 
 #include <raylib.h>
-#include <vector>
 
 struct assets_t {
     Font font;
@@ -17,7 +16,7 @@ struct assets_t {
     Texture2D left_down_arrow_rec_texture;
     Texture2D right_down_arrow_rec_texture;
     Sound clap_assist_audio;
-    std::vector<Sound>  note_sounds;
+    Sound  note_sounds[128]; // Index equivalent of midi note id
 };
 
 #endif

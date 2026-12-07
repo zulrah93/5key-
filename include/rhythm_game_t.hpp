@@ -4,6 +4,7 @@
 #include <assets_t.hpp>
 #include <chrono>
 #include <iostream>
+#include <wave_t.hpp>
 
 //1408 x 881
 static constexpr size_t SCREEN_WIDTH{1408};
@@ -52,12 +53,38 @@ public:
         m_assets.right_up_arrow_rec_texture = LoadTexture("assets/right_up_receptacle.png");
         //Load Audio
         InitAudioDevice();
+        //RLAPI Wave LoadWaveFromMemory(const char *fileType, const unsigned char *fileData, int dataSize); // Load wave from memory buffer, fileType refers to extension: i.e. '.wav'
         m_assets.clap_assist_audio = LoadSound("assets/GameplayAssist clap.ogg");
+        // Start generating the synth note sounds...
+        const size_t PCM_BUFFER_SIZE{44100 * 10};
+        uint8_t* pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
+        memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
+        for (int32_t midi_note_id  = 0; midi_note_id < 127; midi_note_id++) {
+            wave_file_t note_generator;
+            note_generator.set_bits_per_sample(32);
+            note_generator.set_number_of_channels(1);
+            note_generator.set_sample_rate(44100);
+            memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
+            if (!note_generator.generate_wave(wave_type_t::sawtooth, 44100,
+                        helper::midi_note_id_to_frequency(midi_note_id), 0.8)) {
+                continue;
+            }
+            size_t length{};
+            if (!note_generator.save(pcm_buffer, length)) {
+                continue;
+            }
+            const auto wave = LoadWaveFromMemory(".wav", pcm_buffer, static_cast<int32_t>(length));
+            m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
+        }
+        delete[] pcm_buffer;
         m_frame_delta_ms = std::chrono::steady_clock::now();
     }
 
     ~rhythm_game_t() {
         UnloadSound(m_assets.clap_assist_audio);
+        for (size_t midi_note_id{}; midi_note_id < 127; midi_note_id++) {
+            UnloadSound(m_assets.note_sounds[midi_note_id]);
+        }
         CloseAudioDevice();
     }
 

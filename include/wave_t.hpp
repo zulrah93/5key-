@@ -1441,6 +1441,62 @@ public:
     }
   }
 
+
+  bool save(uint8_t* data, size_t& length) {
+        if (nullptr == data) {
+            return false;
+        }
+        m_header.sub_chunk_2_size =
+           (m_samples.size() * m_header.number_of_channels *
+            (m_header.bits_per_sample / BITS_PER_BYTE));
+        m_header.block_align = (m_header.number_of_channels *
+                                (m_header.bits_per_sample / BITS_PER_BYTE));
+        m_header.byte_rate = (m_header.sample_rate * m_header.number_of_channels *
+                              (m_header.bits_per_sample / BITS_PER_BYTE));
+        m_header.chunk_size = 36 + m_header.sub_chunk_2_size;
+        int8_t* header_raw = reinterpret_cast<int8_t *>(&m_header);
+        memcpy(data, header_raw, sizeof(wave_header_t));
+        length += sizeof(wave_header_t);
+        memcpy(&data[sizeof(wave_header_t)], reinterpret_cast<int8_t*>(m_samples.data()),  m_samples.size() * sizeof(int32_t));
+        length += m_samples.size() *  (m_header.bits_per_sample / BITS_PER_BYTE);
+      switch (m_header.bits_per_sample) {
+        case _8_BITS_PER_SAMPLE: {
+           memcpy(&data[sizeof(wave_header_t)], m_samples.data(), m_samples.size());
+          break;
+        }
+        case _16_BITS_PER_SAMPLE: {
+          std::vector<uint16_t> samples;
+          for (const auto& sample : m_samples) {
+            samples.push_back(static_cast<uint16_t>(sample));
+          }
+          memcpy(&data[sizeof(wave_header_t)], reinterpret_cast<uint8_t*>(m_samples.data()), m_samples.size() * sizeof(uint16_t));
+        }
+        case _24_BITS_PER_SAMPLE: {
+          std::vector<uint8_t> samples;
+          for (auto &sample : m_samples) {
+            const int24_t value = make_int24_t(sample);
+            samples.push_back(value.byte1);
+            samples.push_back(value.byte2);
+            samples.push_back(value.byte3);
+          }
+          memcpy(&data[sizeof(wave_header_t)], samples.data(), samples.size());
+        }
+        case _32_BITS_PER_SAMPLE: {
+          std::vector<uint32_t> samples;
+          for (const auto& sample : m_samples) {
+              samples.push_back(static_cast<uint32_t>(sample));
+          }
+          memcpy(&data[sizeof(wave_header_t)], reinterpret_cast<uint8_t*>(m_samples.data()), m_samples.size() * sizeof(uint32_t));
+          break;
+        }
+        default: {
+          return false;
+        }
+      }
+
+        return true;
+    }
+
   std::vector<std::complex<double>> get_frequency_domain(size_t sample_size,
                                                          bool async) {
     std::vector<std::complex<double>> frequency_domain;
