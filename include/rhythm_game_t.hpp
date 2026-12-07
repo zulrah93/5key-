@@ -153,6 +153,22 @@ public:
                 }
                 break;
             }
+            case game_state_t::note_playing_test_screen: {
+                int32_t key_value = GetCharPressed();
+                if (key_value == 0) {
+                    key_value = -1;
+                }
+                if (key_value >= 0) {
+                    m_current_midi_note_played = key_value;
+                    m_key_down = true;
+                }
+
+                if (m_key_down && (m_current_midi_note_played >= 0)) {
+                    m_key_down = false;
+                    PlaySound(m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played % 128)]);
+                }
+                break;
+            }
             default: {
                 break;
             }
@@ -206,8 +222,8 @@ public:
                 break;
             }
             case game_state_t::note_playing_test_screen: {
-                DrawTextEx(m_assets.font, "Play a note by pressing the letter and a number for example C and 4 to play the note C4 and hold shift for sharp notes.",
-                     {80,(SCREEN_HEIGHT / 2) - 48}, REGULAR_TEXT_FONT, 0.0, PURPLE);
+                DrawTextEx(m_assets.font, std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
+                     {(SCREEN_WIDTH / 2) - 220, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
                 break;
             }
             case game_state_t::playing: {
@@ -227,6 +243,7 @@ private:
     uint16_t m_current_frame_count_ms;
     int16_t m_on_beat;
     double m_test_bpm{80.0};
+    int32_t m_current_midi_note_played{-1};
 };
 
 #endif
