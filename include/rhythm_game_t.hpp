@@ -2,9 +2,9 @@
 #define GAME_HPP
 
 #include <assets_t.hpp>
+#include <wave_t.hpp>
 #include <chrono>
 #include <iostream>
-#include <wave_t.hpp>
 
 //1408 x 881
 static constexpr size_t SCREEN_WIDTH{1408};
@@ -65,7 +65,7 @@ public:
             note_generator.set_number_of_channels(1);
             note_generator.set_sample_rate(44100);
             memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
-            if (!note_generator.generate_wave(wave_type_t::sawtooth, 44100,
+            if (!note_generator.generate_wave(wave_type_t::sawtooth, static_cast<uint32_t>(44100.0 * 0.3),
                         helper::midi_note_id_to_frequency(midi_note_id), 0.8)) {
                 continue;
             }
@@ -73,8 +73,10 @@ public:
             if (!note_generator.save(pcm_buffer, length)) {
                 continue;
             }
-            const auto wave = LoadWaveFromMemory(".wav", pcm_buffer, static_cast<int32_t>(length));
+            const Wave wave = LoadWaveFromMemory(".wav", pcm_buffer, static_cast<int32_t>(length));
             m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
+            m_assets.note_samples[midi_note_id] = LoadWaveSamples(wave);
+            UnloadWave(wave);
         }
         delete[] pcm_buffer;
         m_frame_delta_ms = std::chrono::steady_clock::now();
@@ -84,6 +86,7 @@ public:
         UnloadSound(m_assets.clap_assist_audio);
         for (size_t midi_note_id{}; midi_note_id < 127; midi_note_id++) {
             UnloadSound(m_assets.note_sounds[midi_note_id]);
+            UnloadWaveSamples(m_assets.note_samples[midi_note_id]);
         }
         CloseAudioDevice();
     }
@@ -154,19 +157,21 @@ public:
                 break;
             }
             case game_state_t::note_playing_test_screen: {
-                int32_t key_value = GetCharPressed();
+                int32_t key_value = GetKeyPressed();
                 if (key_value == 0) {
                     key_value = -1;
                 }
                 if (key_value >= 0) {
-                    m_current_midi_note_played = key_value;
+                    m_current_midi_note_played = key_value % 128;
                     m_key_down = true;
                 }
 
                 if (m_key_down && (m_current_midi_note_played >= 0)) {
                     m_key_down = false;
-                    PlaySound(m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played % 128)]);
+                    m_osc_draw_frames_left = 30;
+                    PlaySound(m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)]);
                 }
+
                 break;
             }
             default: {
@@ -181,7 +186,6 @@ public:
         DrawFPS(0, 0);
         switch (m_game_state) {
             case game_state_t::menu: {
-
                 //Draw menu
                 DrawTextEx(m_assets.font, "5key++", {MENU_X_POSITION, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
                 DrawTextEx(m_assets.font, "Start Song Selection",
@@ -224,6 +228,20 @@ public:
             case game_state_t::note_playing_test_screen: {
                 DrawTextEx(m_assets.font, std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
                      {(SCREEN_WIDTH / 2) - 220, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
+
+                if (m_osc_draw_frames_left > 0) {
+                 const size_t sample_size = m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)].frameCount;
+                    const float* samples = m_assets.note_samples[static_cast<size_t>(m_current_midi_note_played)];
+                    for (size_t x = 0; x < SCREEN_WIDTH; x++) {
+                        const float current_normalized_sample = ((samples[x] + 1.0) / 2.0f);
+                        DrawPixel(x,(current_normalized_sample * SCREEN_HEIGHT) + (400), RED);
+                        for (int32_t y = static_cast<int32_t>(current_normalized_sample * (SCREEN_HEIGHT)) + (400); y < SCREEN_HEIGHT; y++) {
+                            DrawPixel(x, y, RED);
+                        }
+                    }
+
+                    m_osc_draw_frames_left--; // Refactor to avoid alloc and dealloc constantly
+                }
                 break;
             }
             case game_state_t::playing: {
@@ -244,6 +262,7 @@ private:
     int16_t m_on_beat;
     double m_test_bpm{80.0};
     int32_t m_current_midi_note_played{-1};
+    int32_t m_osc_draw_frames_left{-1}; // How many frames to draw wave as oscilloscope
 };
 
 #endif

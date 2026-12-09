@@ -17,6 +17,7 @@ struct assets_t {
     Texture2D right_down_arrow_rec_texture;
     Sound clap_assist_audio;
     Sound  note_sounds[128]; // Index equivalent of midi note id
+    float* note_samples[128]; // Index equivalent of midi note id
 };
 
 #endif
