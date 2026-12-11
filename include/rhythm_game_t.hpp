@@ -2,6 +2,7 @@
 #define GAME_HPP
 
 #include <assets_t.hpp>
+#include <charts.hpp>
 #include <wave_t.hpp>
 #include <chrono>
 #include <iostream>
@@ -53,32 +54,8 @@ public:
         m_assets.right_up_arrow_rec_texture = LoadTexture("assets/right_up_receptacle.png");
         //Load Audio
         InitAudioDevice();
-        //RLAPI Wave LoadWaveFromMemory(const char *fileType, const unsigned char *fileData, int dataSize); // Load wave from memory buffer, fileType refers to extension: i.e. '.wav'
         m_assets.clap_assist_audio = LoadSound("assets/GameplayAssist clap.ogg");
-        // Start generating the synth note sounds...
-        const size_t PCM_BUFFER_SIZE{44100 * 10};
-        uint8_t* pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
-        memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
-        for (int32_t midi_note_id  = 0; midi_note_id < 127; midi_note_id++) {
-            wave_file_t note_generator;
-            note_generator.set_bits_per_sample(32);
-            note_generator.set_number_of_channels(1);
-            note_generator.set_sample_rate(44100);
-            memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
-            if (!note_generator.generate_wave(wave_type_t::sawtooth, static_cast<uint32_t>(44100.0 * 0.3),
-                        helper::midi_note_id_to_frequency(midi_note_id), 0.8)) {
-                continue;
-            }
-            size_t length{};
-            if (!note_generator.save(pcm_buffer, length)) {
-                continue;
-            }
-            const Wave wave = LoadWaveFromMemory(".wav", pcm_buffer, static_cast<int32_t>(length));
-            m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
-            m_assets.note_samples[midi_note_id] = LoadWaveSamples(wave);
-            UnloadWave(wave);
-        }
-        delete[] pcm_buffer;
+        load_synth_assets();
         m_frame_delta_ms = std::chrono::steady_clock::now();
     }
 
@@ -122,6 +99,9 @@ public:
                             break;
                         }
                         case menu_options_t::note_playing_test: {
+                            if (!m_assets.synth_assets_loaded) {
+                                m_assets.synth_assets_loaded = m_synth_assets_future.get();
+                            }
                             m_game_state = game_state_t::note_playing_test_screen;
                             break;
                         }
@@ -226,6 +206,7 @@ public:
                 break;
             }
             case game_state_t::note_playing_test_screen: {
+
                 DrawTextEx(m_assets.font,
                     (m_current_midi_note_played == -1) ? "No Note is Currently Playing..."
                                 : std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
@@ -258,12 +239,145 @@ private:
         const float* samples = m_assets.note_samples[static_cast<size_t>(m_current_midi_note_played)];
         for (size_t x = 0; x < sample_size; x++) {
             double true_x{(static_cast<double>(x) / static_cast<double>(sample_size)) * SCREEN_WIDTH};
-            const float current_normalized_sample = ((samples[x] + 1.0) / 2.0f);
-            DrawPixel(x,(current_normalized_sample * SCREEN_HEIGHT) + (400), RED);
+            const float current_normalized_sample = (samples[x] + 1.0f) / 2.0f;
+            DrawPixel(static_cast<int32_t>(true_x),static_cast<int32_t>(current_normalized_sample * SCREEN_HEIGHT) + (400), RED);
             for (int32_t y = static_cast<int32_t>(current_normalized_sample * (SCREEN_HEIGHT)) + (400); y < SCREEN_HEIGHT; y++) {
                 DrawPixel(static_cast<int32_t>(true_x), y, RED);
             }
         }
+    }
+
+    void load_synth_assets() {
+       auto detune = [](double x) {
+
+            if (x < 0.0) {
+                x = 0.0;
+            }
+            if (x > 1.0) {
+                x = 1.0;
+            }
+
+            // https://www.adamszabo.com/internet/adam_szabo_how_to_emulate_the_super_saw.pdf
+
+            return (10028.7312891634 * std::pow(x, 11.0)) -
+                   (50818.8652045924 * std::pow(x, 10.0)) +
+                   (111363.4808729368 * std::pow(x, 9.0)) -
+                   (138150.6761080548 * std::pow(x, 8.0)) +
+                   (106649.6679158292 * std::pow(x, 7.0)) -
+                   (53046.9642751875 * pow(x, 6)) +
+                   (17019.9518580080 * std::pow(x, 5.0)) -
+                   (3425.0836591318 * std::pow(x, 4.0)) +
+                   (404.2703938388 * std::pow(x, 3.0)) -
+                   (24.1878824391 * std::pow(x, 2.0)) +
+                   (0.6717417634 * std::pow(x, 2.0)) + 0.0030115596;
+      };
+      m_synth_assets_future = std::async(std::launch::async, [&]() {
+        // Start generating the synth note sounds...
+        const size_t PCM_BUFFER_SIZE{44100 * 10};
+        uint8_t *pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
+        memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
+        std::cout << "About to load midi notes" << std::endl;
+        for (midi_note_id_t midi_note_id = 0; midi_note_id < 127;
+             midi_note_id++) {
+          wave_file_t note_generator;
+          note_generator.set_bits_per_sample(32);
+          note_generator.set_number_of_channels(1);
+          const uint32_t sample_rate{44100};
+          note_generator.set_sample_rate(sample_rate);
+          memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
+          // Supersaw example -- hopefully :P
+          constexpr double detune_amount = 0.0;
+          synth_config_t configuration;
+
+          configuration.oscillator_a.operator_type = carrier;
+          configuration.oscillator_a.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_a.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id) *
+              (1.0 - (0.88997686 * detune(detune_amount)));
+          configuration.oscillator_a.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          configuration.oscillator_b.operator_type = carrier;
+          configuration.oscillator_b.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_b.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id) *
+              (1.0 - (0.93711560 * detune(detune_amount)));
+          configuration.oscillator_b.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          configuration.oscillator_c.operator_type = carrier;
+          configuration.oscillator_c.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_c.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id) *
+              (1.0 - (0.98047643 * detune(detune_amount)));
+          configuration.oscillator_c.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          configuration.oscillator_d.operator_type = carrier;
+          configuration.oscillator_d.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_d.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id);
+          configuration.oscillator_d.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          configuration.oscillator_e.operator_type = carrier;
+          configuration.oscillator_e.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_e.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id) *
+              (1.0 - (1.01991221 * detune(detune_amount)));
+          configuration.oscillator_e.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          configuration.oscillator_f.operator_type = carrier;
+          configuration.oscillator_f.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_f.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id) *
+              (1.0 - (1.06216538 * detune(detune_amount)));
+          configuration.oscillator_f.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          configuration.oscillator_g.operator_type = carrier;
+          configuration.oscillator_g.wave_type = wave_type_t::sawtooth;
+          configuration.oscillator_g.frequency =
+              helper::midi_note_id_to_frequency(midi_note_id) *
+              (1.0 - (1.10745242 * detune(detune_amount)));
+          configuration.oscillator_g.osc_to_modulate =
+              oscillator_selection_t::none_selected;
+
+          const size_t synth_sample_size = static_cast<uint32_t>(44100.0 * 0.3);
+
+          configuration.apply_bitcrusher_effect = false;
+          configuration.bitcrusher_wet_percentage = 1.0;
+          configuration.bitcrusher_gain_value = 1.0;
+          configuration.lfo.effect_to_modulate =
+              lfo_effects_type_t::bitcrusher_wet_percentage;
+          configuration.lfo.frequency = 20.0;
+          configuration.lfo.wave_type = wave_type_t::linear;
+
+          constexpr const double volume{0.14};
+          if (!note_generator.generate_synth(synth_sample_size, volume,
+                                             configuration)) {
+            // if (!note_generator.generate_wave(wave_type_t::sawtooth,
+            // static_cast<uint32_t>(44100.0 * 0.3),
+            //           helper::midi_note_id_to_frequency(midi_note_id), 0.8))
+            //           {
+            //  std::cout << "failing" << std::endl;
+            continue;
+          }
+          size_t length{};
+          if (!note_generator.save(pcm_buffer, length)) {
+            continue;
+          }
+          //   std::cout << "length=" << length << std::endl;
+          const Wave wave = LoadWaveFromMemory(".wav", pcm_buffer,
+                                               static_cast<int32_t>(length));
+          m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
+          m_assets.note_samples[midi_note_id] = LoadWaveSamples(wave);
+          UnloadWave(wave);
+        }
+        delete[] pcm_buffer;
+        return true;
+      });
     }
 
     game_state_t m_game_state;
@@ -274,8 +388,9 @@ private:
     uint16_t m_current_frame_count_ms;
     int16_t m_on_beat;
     double m_test_bpm{80.0};
-    int32_t m_current_midi_note_played{-1};
-    int32_t m_osc_draw_frames_left{-1}; // How many frames to draw wave as oscilloscope
+    midi_note_id_t m_current_midi_note_played{-1};
+    int32_t m_osc_draw_frames_left{-1}; // How many frames to draw wave as oscilloscopes
+    std::future<bool> m_synth_assets_future;
 };
 
 #endif

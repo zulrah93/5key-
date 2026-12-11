@@ -4,6 +4,7 @@
 #include <raylib.h>
 
 struct assets_t {
+    bool synth_assets_loaded;
     Font font;
     Texture2D center_arrow_texture;
     Texture2D left_up_arrow_texture;

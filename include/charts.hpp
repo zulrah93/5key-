@@ -4,6 +4,7 @@
 #include <string>
 
 using chart_id_t = uint16_t;
+using midi_note_id_t = int32_t;
 
 static constexpr std::string IN_GAME_CHARTS[] = {
     "Arabian Riff",
@@ -13,13 +14,13 @@ static constexpr std::string IN_GAME_CHARTS[] = {
 // Charts amd their interface and format will be placed here
 
 struct note_t {
-    double frequency;
-    size_t sample_length;
+    midi_note_id_t midi_note_id;
     uint32_t sample_rate;
+    size_t sample_length;
 };
 
-static constexpr bool is_rest(const note_t& note) const {
-    return note.frequency == 0.0 && note.sample_length == 0 && note.sample_rate == 0;
+static constexpr bool is_rest(const note_t& note) {
+    return note.sample_length == 0 && note.sample_rate == 0;
 }
 
 struct chart_t {
@@ -32,7 +33,7 @@ struct chart_t {
 void initialize_chart(size_t length, chart_t& new_chart) {
     new_chart.chart_length = length;
     new_chart.notes = new note_t[length];
-    memset(new_chart, 0, length * sizeof(chart_t));
+    memset(&new_chart, 0, length * sizeof(chart_t));
 }
 
 void free_chart(chart_t& chart) {
