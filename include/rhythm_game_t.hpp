@@ -226,21 +226,20 @@ public:
                 break;
             }
             case game_state_t::note_playing_test_screen: {
-                DrawTextEx(m_assets.font, std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
-                     {(SCREEN_WIDTH / 2) - 220, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
+                DrawTextEx(m_assets.font,
+                    (m_current_midi_note_played == -1) ? "No Note is Currently Playing..."
+                                : std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
+                     {(SCREEN_WIDTH / 2) - 280, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
+
+                DrawTextEx(m_assets.font, std::format("", m_current_midi_note_played).c_str(),
+                     {(SCREEN_WIDTH / 2) - 220, (SCREEN_HEIGHT / 2) - 80}, REGULAR_TEXT_FONT, 0.0, PURPLE);
 
                 if (m_osc_draw_frames_left > 0) {
-                 const size_t sample_size = m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)].frameCount;
-                    const float* samples = m_assets.note_samples[static_cast<size_t>(m_current_midi_note_played)];
-                    for (size_t x = 0; x < SCREEN_WIDTH; x++) {
-                        const float current_normalized_sample = ((samples[x] + 1.0) / 2.0f);
-                        DrawPixel(x,(current_normalized_sample * SCREEN_HEIGHT) + (400), RED);
-                        for (int32_t y = static_cast<int32_t>(current_normalized_sample * (SCREEN_HEIGHT)) + (400); y < SCREEN_HEIGHT; y++) {
-                            DrawPixel(x, y, RED);
-                        }
-                    }
-
-                    m_osc_draw_frames_left--; // Refactor to avoid alloc and dealloc constantly
+                    render_current_note_waveform_playing();
+                    m_osc_draw_frames_left--;
+                }
+                else {
+                    m_current_midi_note_played = -1;
                 }
                 break;
             }
@@ -253,6 +252,20 @@ public:
         };
     }
 private:
+
+    void render_current_note_waveform_playing() {
+        const size_t sample_size = m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)].frameCount;
+        const float* samples = m_assets.note_samples[static_cast<size_t>(m_current_midi_note_played)];
+        for (size_t x = 0; x < sample_size; x++) {
+            double true_x{(static_cast<double>(x) / static_cast<double>(sample_size)) * SCREEN_WIDTH};
+            const float current_normalized_sample = ((samples[x] + 1.0) / 2.0f);
+            DrawPixel(x,(current_normalized_sample * SCREEN_HEIGHT) + (400), RED);
+            for (int32_t y = static_cast<int32_t>(current_normalized_sample * (SCREEN_HEIGHT)) + (400); y < SCREEN_HEIGHT; y++) {
+                DrawPixel(static_cast<int32_t>(true_x), y, RED);
+            }
+        }
+    }
+
     game_state_t m_game_state;
     uint8_t m_current_selected_option;
     bool m_key_down;
