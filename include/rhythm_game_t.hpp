@@ -9,7 +9,7 @@
 
 //1408 x 881
 static constexpr size_t SCREEN_WIDTH{1408};
-static constexpr size_t SCREEN_HEIGHT{881};
+static constexpr size_t SCREEN_HEIGHT{800};
 static constexpr size_t TARGET_FRAMERATE{60};
 static constexpr size_t LARGE_TEXT_FONT{80};
 static constexpr size_t MEDIUM_TEXT_FONT{40};
@@ -210,10 +210,10 @@ public:
                 DrawTextEx(m_assets.font,
                     (m_current_midi_note_played == -1) ? "No Note is Currently Playing..."
                                 : std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
-                     {(SCREEN_WIDTH / 2) - 280, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
+                     {(SCREEN_WIDTH / 2) - 250, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
 
                 DrawTextEx(m_assets.font, std::format("", m_current_midi_note_played).c_str(),
-                     {(SCREEN_WIDTH / 2) - 220, (SCREEN_HEIGHT / 2) - 80}, REGULAR_TEXT_FONT, 0.0, PURPLE);
+                     {(SCREEN_WIDTH / 2) - 250, (SCREEN_HEIGHT / 2) - 80}, REGULAR_TEXT_FONT, 0.0, PURPLE);
 
                 if (m_osc_draw_frames_left > 0) {
                     render_current_note_waveform_playing();
@@ -235,19 +235,22 @@ public:
 private:
 
     void render_current_note_waveform_playing() {
+        DrawRectangleLines(130, SCREEN_HEIGHT - 250, SCREEN_WIDTH - 200, 600, PURPLE);
+        DrawTextEx(m_assets.font, "Audio Waveform View", {(static_cast<float>(SCREEN_WIDTH) / 2.0) - 80, SCREEN_HEIGHT - 280}, REGULAR_TEXT_FONT, 0.0f, BLACK);
         const size_t sample_size = m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)].frameCount;
         const float* samples = m_assets.note_samples[static_cast<size_t>(m_current_midi_note_played)];
         for (size_t x = 0; x < sample_size; x++) {
-            double true_x{(static_cast<double>(x) / static_cast<double>(sample_size)) * SCREEN_WIDTH};
+            double true_x{(static_cast<double>(x) / static_cast<double>(sample_size)) * (static_cast<float>(SCREEN_WIDTH) / 1.20f)};
             const float current_normalized_sample = (samples[x] + 1.0f) / 2.0f;
-            DrawPixel(static_cast<int32_t>(true_x),static_cast<int32_t>(current_normalized_sample * SCREEN_HEIGHT) + (400), RED);
-            for (int32_t y = static_cast<int32_t>(current_normalized_sample * (SCREEN_HEIGHT)) + (400); y < SCREEN_HEIGHT; y++) {
-                DrawPixel(static_cast<int32_t>(true_x), y, RED);
+            DrawPixel(static_cast<int32_t>(true_x) + 150,static_cast<int32_t>(current_normalized_sample * SCREEN_HEIGHT) + (500), PURPLE);
+            for (int32_t y = static_cast<int32_t>(current_normalized_sample * (SCREEN_HEIGHT)) + (500); y < (SCREEN_HEIGHT - 50); y++) {
+                DrawPixel(static_cast<int32_t>(true_x) + 150, y, PURPLE);
             }
         }
     }
 
     void load_synth_assets() {
+
        auto detune = [](double x) {
 
             if (x < 0.0) {
@@ -272,6 +275,7 @@ private:
                    (0.6717417634 * std::pow(x, 2.0)) + 0.0030115596;
       };
       m_synth_assets_future = std::async(std::launch::async, [&]() {
+#if 0
         // Start generating the synth note sounds...
         const size_t PCM_BUFFER_SIZE{44100 * 10};
         uint8_t *pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
@@ -344,31 +348,27 @@ private:
           configuration.oscillator_g.osc_to_modulate =
               oscillator_selection_t::none_selected;
 
-          const size_t synth_sample_size = static_cast<uint32_t>(44100.0 * 0.3);
+          const size_t synth_sample_size = static_cast<uint32_t>(44100.0 * 0.4);
 
-          configuration.apply_bitcrusher_effect = false;
+          configuration.apply_bitcrusher_effect = true;
           configuration.bitcrusher_wet_percentage = 1.0;
-          configuration.bitcrusher_gain_value = 1.0;
+          configuration.bitcrusher_gain_value = 1.01;
           configuration.lfo.effect_to_modulate =
-              lfo_effects_type_t::bitcrusher_wet_percentage;
-          configuration.lfo.frequency = 20.0;
+              lfo_effects_type_t::bitcrusher_gain_value;
+          configuration.lfo.frequency = 440.0;
           configuration.lfo.wave_type = wave_type_t::linear;
 
-          constexpr const double volume{0.14};
+          constexpr const double volume{0.20};
           if (!note_generator.generate_synth(synth_sample_size, volume,
                                              configuration)) {
-            // if (!note_generator.generate_wave(wave_type_t::sawtooth,
-            // static_cast<uint32_t>(44100.0 * 0.3),
-            //           helper::midi_note_id_to_frequency(midi_note_id), 0.8))
-            //           {
-            //  std::cout << "failing" << std::endl;
             continue;
           }
+
           size_t length{};
           if (!note_generator.save(pcm_buffer, length)) {
             continue;
           }
-          //   std::cout << "length=" << length << std::endl;
+
           const Wave wave = LoadWaveFromMemory(".wav", pcm_buffer,
                                                static_cast<int32_t>(length));
           m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
@@ -376,6 +376,31 @@ private:
           UnloadWave(wave);
         }
         delete[] pcm_buffer;
+#endif
+          // Start generating the synth note sounds...
+       const size_t PCM_BUFFER_SIZE{44100 * 10};
+       uint8_t* pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
+       memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
+       for (int32_t midi_note_id  = 0; midi_note_id < 127; midi_note_id++) {
+           wave_file_t note_generator;
+           note_generator.set_bits_per_sample(32);
+           note_generator.set_number_of_channels(1);
+           note_generator.set_sample_rate(44100);
+           memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
+           if (!note_generator.generate_wave(wave_type_t::sawtooth | wave_type_t::sine, static_cast<uint32_t>(44100.0 * 0.3),
+                       helper::midi_note_id_to_frequency(midi_note_id), 0.8)) {
+               continue;
+           }
+           size_t length{};
+           if (!note_generator.save(pcm_buffer, length)) {
+               continue;
+           }
+           const Wave wave = LoadWaveFromMemory(".wav", pcm_buffer, static_cast<int32_t>(length));
+           m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
+           m_assets.note_samples[midi_note_id] = LoadWaveSamples(wave);
+           UnloadWave(wave);
+       }
+       delete[] pcm_buffer;
         return true;
       });
     }
