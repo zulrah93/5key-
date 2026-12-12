@@ -1,0 +1,19 @@
+#ifndef TIMING_METADATA_HPP
+#define TIMING_METADATA_HPP
+
+#include <raylib.h>
+#include <chrono>
+#include <cstdint>
+
+struct timing_metadata_t {
+    std::chrono::time_point<std::chrono::steady_clock> frame_delta_ms;
+    uint16_t current_frame_count_ms;
+    uint16_t current_frame_count_ms_measure_line;
+    int16_t on_beat;
+    int16_t osc_draw_frames_left;
+    double bpm;
+    Vector2 measure_line_start;
+    Vector2 measure_line_end;
+};
+
+#endif

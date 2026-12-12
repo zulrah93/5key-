@@ -1,6 +1,7 @@
 #ifndef GAME_HPP
 #define GAME_HPP
 
+#include <timing_metadata_t.hpp>
 #include <assets_t.hpp>
 #include <charts.hpp>
 #include <wave_t.hpp>
@@ -38,7 +39,7 @@ static constexpr size_t MENU_OPTION_COUNT{4};
 class rhythm_game_t {
 public:
     rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection},
-                                                                                m_key_down{false}, m_current_frame_count_ms{}, m_current_frame_count_ms_measure_line{}, m_on_beat{} {
+                                                                                m_key_down{false} {
         m_assets.font = LoadFont("assets/GohuFontuni14NerdFont-Regular.ttf");
         // Arrows
         m_assets.center_arrow_texture = LoadTexture("assets/center.png");
@@ -56,7 +57,9 @@ public:
         InitAudioDevice();
         m_assets.clap_assist_audio = LoadSound("assets/GameplayAssist clap.ogg");
         load_synth_assets();
-        m_frame_delta_ms = std::chrono::steady_clock::now();
+        m_timing_metadata = {};
+        m_timing_metadata.frame_delta_ms = std::chrono::steady_clock::now();
+        m_timing_metadata.bpm = 80.0;
     }
 
     ~rhythm_game_t() {
@@ -96,9 +99,9 @@ public:
                             break;
                         }
                         case menu_options_t::bpm_test: {
-                            m_measure_line_start = {0.0f, SCREEN_HEIGHT};
-                            m_measure_line_end = {SCREEN_WIDTH, SCREEN_HEIGHT };
-                            std::cout <<  (1000 * ((static_cast<double>(TARGET_FRAMERATE) / m_test_bpm) / static_cast<double>(SCREEN_HEIGHT))) << " ms" << std::endl;
+                            m_timing_metadata.measure_line_start = {0.0f, SCREEN_HEIGHT};
+                            m_timing_metadata.measure_line_end = {SCREEN_WIDTH, SCREEN_HEIGHT };
+                            std::cout <<  (1000 * ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT))) << " ms" << std::endl;
                             m_game_state = game_state_t::bpm_test_screen;
                             break;
                         }
@@ -129,33 +132,32 @@ public:
                 break;
             }
             case game_state_t::bpm_test_screen: {
-                uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_frame_delta_ms).count();
-                m_current_frame_count_ms_measure_line += ms_since_last_frame;
-             //   std::cout << ms_since_last_frame << std::endl;
+                uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
+                m_timing_metadata.current_frame_count_ms_measure_line += ms_since_last_frame;
                 if (IsKeyDown(KEY_DOWN)) {
-                    m_test_bpm -= 0.5;
-                   if (m_test_bpm < 0.0) {
-                       m_test_bpm = 999.0;
+                    m_timing_metadata.bpm -= 0.5;
+                   if (m_timing_metadata.bpm < 0.0) {
+                       m_timing_metadata.bpm = 999.0;
                    }
-                    m_measure_line_start.y = SCREEN_HEIGHT;
+                    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
                 }
                 else if (IsKeyDown(KEY_UP)) {
-                    m_test_bpm += 0.5;
-                    if (m_test_bpm >= 999.0) {
-                        m_test_bpm = 0.0;
+                    m_timing_metadata.bpm += 0.5;
+                    if (m_timing_metadata.bpm >= 999.0) {
+                        m_timing_metadata.bpm = 0.0;
                     }
-                    m_measure_line_start.y = SCREEN_HEIGHT;
+                    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
                 }
-                if (m_current_frame_count_ms_measure_line >= static_cast<uint16_t>(1000.0 *
-                    ((static_cast<double>(TARGET_FRAMERATE) / m_test_bpm) / static_cast<double>(SCREEN_HEIGHT)))) {
-                    if (m_measure_line_start.y <= 1.0f) {
-                        m_measure_line_start.y = SCREEN_HEIGHT;
+                if (m_timing_metadata.current_frame_count_ms_measure_line >= static_cast<uint16_t>(1000.0 *
+                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT)))) {
+                    if (m_timing_metadata.measure_line_start.y <= 1.0f) {
+                        m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
                     }
-                    m_measure_line_start.y -= 1.0f + static_cast<float>(m_current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
-                    ((static_cast<double>(TARGET_FRAMERATE) / m_test_bpm) / static_cast<double>(SCREEN_HEIGHT)));
+                    m_timing_metadata.measure_line_start.y -= 1.0f + static_cast<float>(m_timing_metadata.current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
+                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT)));
 
-                    m_measure_line_end.y = m_measure_line_start.y;
-                    m_current_frame_count_ms_measure_line = 0;
+                    m_timing_metadata.measure_line_end.y = m_timing_metadata.measure_line_start.y;
+                    m_timing_metadata.current_frame_count_ms_measure_line = 0;
                 }
                 break;
             }
@@ -171,7 +173,7 @@ public:
 
                 if (m_key_down && (m_current_midi_note_played >= 0)) {
                     m_key_down = false;
-                    m_osc_draw_frames_left = 30;
+                    m_timing_metadata.osc_draw_frames_left = 30;
                     PlaySound(m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)]);
                 }
 
@@ -183,9 +185,9 @@ public:
         }
     }
     void on_render() {
-        uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_frame_delta_ms).count();
-        m_frame_delta_ms = std::chrono::steady_clock::now();
-        m_current_frame_count_ms += ms_since_last_frame;
+        uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
+        m_timing_metadata.frame_delta_ms = std::chrono::steady_clock::now();
+        m_timing_metadata.current_frame_count_ms += ms_since_last_frame;
         DrawFPS(0, 0);
         switch (m_game_state) {
             case game_state_t::menu: {
@@ -214,18 +216,18 @@ public:
                 DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) +  180, 50, WHITE);
                 DrawTexture(m_assets.right_down_arrow_rec_texture, (SCREEN_WIDTH / 3) +  260,  50, WHITE);
                 DrawTexture(m_assets.right_up_arrow_rec_texture, (SCREEN_WIDTH / 3) +  340, 50, WHITE);
-                DrawLineV(m_measure_line_start, m_measure_line_end, PURPLE);
+                DrawLineV(m_timing_metadata.measure_line_start, m_timing_metadata.measure_line_end, PURPLE);
 
-                if (m_on_beat >= 0) {
+                if (m_timing_metadata.on_beat >= 0) {
                     DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) + 180, (SCREEN_HEIGHT / 2) - 80, WHITE);
-                    m_on_beat--;
+                    m_timing_metadata.on_beat--;
                 }
 
-                DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_test_bpm).c_str(), {200,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
-                if (m_current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / m_test_bpm))) {
-                    m_current_frame_count_ms = 0;
-                    m_on_beat = 5;
-                    PlaySound(m_assets.clap_assist_audio);
+                DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_timing_metadata.bpm).c_str(), {200,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
+                if (m_timing_metadata.current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm))) {
+                    m_timing_metadata.current_frame_count_ms = 0;
+                    m_timing_metadata.on_beat = 5;
+                 //   PlaySound(m_assets.clap_assist_audio);
                 }
                 break;
             }
@@ -239,9 +241,9 @@ public:
                 DrawTextEx(m_assets.font, std::format("", m_current_midi_note_played).c_str(),
                      {(SCREEN_WIDTH / 2) - 250, (SCREEN_HEIGHT / 2) - 80}, REGULAR_TEXT_FONT, 0.0, PURPLE);
 
-                if (m_osc_draw_frames_left > 0) {
+                if (m_timing_metadata.osc_draw_frames_left > 0) {
                     render_current_note_waveform_playing();
-                    m_osc_draw_frames_left--;
+                    m_timing_metadata.osc_draw_frames_left--;
                 }
                 else {
                     m_current_midi_note_played = -1;
@@ -439,15 +441,8 @@ private:
     uint8_t m_current_selected_option;
     bool m_key_down;
     assets_t m_assets;
-    std::chrono::time_point<std::chrono::steady_clock> m_frame_delta_ms;
-    uint16_t m_current_frame_count_ms;
-    uint16_t m_current_frame_count_ms_measure_line;
-    int16_t m_on_beat;
-    double m_test_bpm{120}; // Refactor to initialize in ctor
     midi_note_id_t m_current_midi_note_played{-1};
-    int32_t m_osc_draw_frames_left{-1}; // How many frames to draw wave as oscilloscopes
-    Vector2 m_measure_line_start;
-    Vector2 m_measure_line_end;
+    timing_metadata_t m_timing_metadata;
     std::future<bool> m_synth_assets_future;
 };
 
