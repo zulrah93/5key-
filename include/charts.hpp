@@ -1,14 +1,16 @@
 #ifndef CHARTS_HPP
 #define CHARTS_HPP
 
-#include <string>
+#include <cstring>
+#include <cstdint>
 
 using chart_id_t = uint16_t;
 using midi_note_id_t = int32_t;
 
-static constexpr std::string IN_GAME_CHARTS[] = {
+static constexpr char* IN_GAME_CHARTS[] = {
     "Arabian Riff",
-    "Mary Had A Little Lamb"
+    "C scale",
+    "Faster C scale"
 };
 
 // Charts amd their interface and format will be placed here

@@ -20,10 +20,10 @@ static constexpr size_t MENU_Y_TITLE_POSITION{40};
 enum game_state_t : uint8_t {
     menu = 0,
     song_selection = 2,
-    bpm_test_screen = 2,
-    note_playing_test_screen = 3,
-    playing = 4,
-    scoring_screen = 5
+    bpm_test_screen = 3,
+    note_playing_test_screen = 4,
+    playing = 5,
+    scoring_screen = 6
 };
 
 enum menu_options_t : uint8_t {
@@ -38,7 +38,7 @@ static constexpr size_t MENU_OPTION_COUNT{4};
 class rhythm_game_t {
 public:
     rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection},
-                                                                                m_key_down{false}, m_current_frame_count_ms{}, m_on_beat{0} {
+                                                                                m_key_down{false}, m_current_frame_count_ms{}, m_current_frame_count_ms_measure_line{}, m_on_beat{} {
         m_assets.font = LoadFont("assets/GohuFontuni14NerdFont-Regular.ttf");
         // Arrows
         m_assets.center_arrow_texture = LoadTexture("assets/center.png");
@@ -69,6 +69,7 @@ public:
     }
 
     void on_update() {
+
         switch (m_game_state) {
             case game_state_t::menu: {
                 if (!m_key_down && IsKeyDown(KEY_DOWN)) {
@@ -95,6 +96,9 @@ public:
                             break;
                         }
                         case menu_options_t::bpm_test: {
+                            m_measure_line_start = {0.0f, SCREEN_HEIGHT};
+                            m_measure_line_end = {SCREEN_WIDTH, SCREEN_HEIGHT };
+                            std::cout <<  (1000 * ((static_cast<double>(TARGET_FRAMERATE) / m_test_bpm) / static_cast<double>(SCREEN_HEIGHT))) << " ms" << std::endl;
                             m_game_state = game_state_t::bpm_test_screen;
                             break;
                         }
@@ -117,22 +121,41 @@ public:
                 }
                 break;
             }
+            case game_state_t::song_selection: {
+                break;
+            }
             case game_state_t::playing: {
 
                 break;
             }
             case game_state_t::bpm_test_screen: {
+                uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_frame_delta_ms).count();
+                m_current_frame_count_ms_measure_line += ms_since_last_frame;
+             //   std::cout << ms_since_last_frame << std::endl;
                 if (IsKeyDown(KEY_DOWN)) {
                     m_test_bpm -= 0.5;
                    if (m_test_bpm < 0.0) {
                        m_test_bpm = 999.0;
                    }
+                    m_measure_line_start.y = SCREEN_HEIGHT;
                 }
                 else if (IsKeyDown(KEY_UP)) {
                     m_test_bpm += 0.5;
                     if (m_test_bpm >= 999.0) {
                         m_test_bpm = 0.0;
                     }
+                    m_measure_line_start.y = SCREEN_HEIGHT;
+                }
+                if (m_current_frame_count_ms_measure_line >= static_cast<uint16_t>(1000.0 *
+                    ((static_cast<double>(TARGET_FRAMERATE) / m_test_bpm) / static_cast<double>(SCREEN_HEIGHT)))) {
+                    if (m_measure_line_start.y <= 1.0f) {
+                        m_measure_line_start.y = SCREEN_HEIGHT;
+                    }
+                    m_measure_line_start.y -= 1.0f + static_cast<float>(m_current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
+                    ((static_cast<double>(TARGET_FRAMERATE) / m_test_bpm) / static_cast<double>(SCREEN_HEIGHT)));
+
+                    m_measure_line_end.y = m_measure_line_start.y;
+                    m_current_frame_count_ms_measure_line = 0;
                 }
                 break;
             }
@@ -191,6 +214,7 @@ public:
                 DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) +  180, 50, WHITE);
                 DrawTexture(m_assets.right_down_arrow_rec_texture, (SCREEN_WIDTH / 3) +  260,  50, WHITE);
                 DrawTexture(m_assets.right_up_arrow_rec_texture, (SCREEN_WIDTH / 3) +  340, 50, WHITE);
+                DrawLineV(m_measure_line_start, m_measure_line_end, PURPLE);
 
                 if (m_on_beat >= 0) {
                     DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) + 180, (SCREEN_HEIGHT / 2) - 80, WHITE);
@@ -221,6 +245,17 @@ public:
                 }
                 else {
                     m_current_midi_note_played = -1;
+                }
+                break;
+            }
+            case game_state_t::song_selection: {
+                DrawTextEx(m_assets.font, "Song Selection:", {MENU_X_POSITION - 200, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
+                int32_t y{};
+                for (auto& song_title : IN_GAME_CHARTS) {
+                    DrawTextEx(m_assets.font, song_title,
+                           {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250.0f + y},
+                           MEDIUM_TEXT_FONT, 0.0, BLACK);
+                    y += 120;
                 }
                 break;
             }
@@ -275,7 +310,7 @@ private:
                    (0.6717417634 * std::pow(x, 2.0)) + 0.0030115596;
       };
       m_synth_assets_future = std::async(std::launch::async, [&]() {
-#if 0
+
         // Start generating the synth note sounds...
         const size_t PCM_BUFFER_SIZE{44100 * 10};
         uint8_t *pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
@@ -350,15 +385,9 @@ private:
 
           const size_t synth_sample_size = static_cast<uint32_t>(44100.0 * 0.4);
 
-          configuration.apply_bitcrusher_effect = true;
-          configuration.bitcrusher_wet_percentage = 1.0;
-          configuration.bitcrusher_gain_value = 1.01;
-          configuration.lfo.effect_to_modulate =
-              lfo_effects_type_t::bitcrusher_gain_value;
-          configuration.lfo.frequency = 440.0;
-          configuration.lfo.wave_type = wave_type_t::linear;
+          configuration.apply_bitcrusher_effect = false;
 
-          constexpr const double volume{0.20};
+          constexpr const double volume{0.10};
           if (!note_generator.generate_synth(synth_sample_size, volume,
                                              configuration)) {
             continue;
@@ -376,7 +405,7 @@ private:
           UnloadWave(wave);
         }
         delete[] pcm_buffer;
-#endif
+#if 0
           // Start generating the synth note sounds...
        const size_t PCM_BUFFER_SIZE{44100 * 10};
        uint8_t* pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
@@ -401,6 +430,7 @@ private:
            UnloadWave(wave);
        }
        delete[] pcm_buffer;
+#endif
         return true;
       });
     }
@@ -411,10 +441,13 @@ private:
     assets_t m_assets;
     std::chrono::time_point<std::chrono::steady_clock> m_frame_delta_ms;
     uint16_t m_current_frame_count_ms;
+    uint16_t m_current_frame_count_ms_measure_line;
     int16_t m_on_beat;
-    double m_test_bpm{80.0};
+    double m_test_bpm{120}; // Refactor to initialize in ctor
     midi_note_id_t m_current_midi_note_played{-1};
     int32_t m_osc_draw_frames_left{-1}; // How many frames to draw wave as oscilloscopes
+    Vector2 m_measure_line_start;
+    Vector2 m_measure_line_end;
     std::future<bool> m_synth_assets_future;
 };
 
