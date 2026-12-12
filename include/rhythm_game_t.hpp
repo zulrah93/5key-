@@ -152,6 +152,8 @@ public:
                     ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT)))) {
                     if (m_timing_metadata.measure_line_start.y <= 1.0f) {
                         m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
+                        m_timing_metadata.on_beat = 5;
+                        PlaySound(m_assets.clap_assist_audio);
                     }
                     m_timing_metadata.measure_line_start.y -= 1.0f + static_cast<float>(m_timing_metadata.current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
                     ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT)));
@@ -223,12 +225,7 @@ public:
                     m_timing_metadata.on_beat--;
                 }
 
-                DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_timing_metadata.bpm).c_str(), {200,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
-                if (m_timing_metadata.current_frame_count_ms >= static_cast<uint16_t>(1000.0 * (static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm))) {
-                    m_timing_metadata.current_frame_count_ms = 0;
-                    m_timing_metadata.on_beat = 5;
-                 //   PlaySound(m_assets.clap_assist_audio);
-                }
+                DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_timing_metadata.bpm).c_str(), {80,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
                 break;
             }
             case game_state_t::note_playing_test_screen: {
