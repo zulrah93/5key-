@@ -12,6 +12,7 @@ struct timing_metadata_t {
     int16_t on_beat;
     int16_t osc_draw_frames_left;
     double bpm;
+    double bpm_test_resolution;
     Vector2 measure_line_start;
     Vector2 measure_line_end;
 };

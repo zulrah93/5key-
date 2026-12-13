@@ -6,7 +6,6 @@
 #include <charts.hpp>
 #include <wave_t.hpp>
 #include <chrono>
-#include <iostream>
 
 //1408 x 881
 static constexpr size_t SCREEN_WIDTH{1408};
@@ -60,6 +59,7 @@ public:
         m_timing_metadata = {};
         m_timing_metadata.frame_delta_ms = std::chrono::steady_clock::now();
         m_timing_metadata.bpm = 80.0;
+        m_timing_metadata.bpm_test_resolution = 1.0;
     }
 
     ~rhythm_game_t() {
@@ -101,7 +101,6 @@ public:
                         case menu_options_t::bpm_test: {
                             m_timing_metadata.measure_line_start = {0.0f, SCREEN_HEIGHT};
                             m_timing_metadata.measure_line_end = {SCREEN_WIDTH, SCREEN_HEIGHT };
-                            std::cout <<  (1000 * ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT))) << " ms" << std::endl;
                             m_game_state = game_state_t::bpm_test_screen;
                             break;
                         }
@@ -134,6 +133,22 @@ public:
             case game_state_t::bpm_test_screen: {
                 uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
                 m_timing_metadata.current_frame_count_ms_measure_line += ms_since_last_frame;
+                if (IsKeyDown(KEY_ONE)) {
+                    m_timing_metadata.bpm_test_resolution = 1.0;
+                }
+                if (IsKeyDown(KEY_FOUR)) {
+                    m_timing_metadata.bpm_test_resolution = 4.0;
+                }
+                if (IsKeyDown(KEY_EIGHT)) {
+                    m_timing_metadata.bpm_test_resolution = 8.0;
+                }
+                if (IsKeyDown(KEY_NINE)) {
+                    m_timing_metadata.bpm_test_resolution = 16.0;
+                }
+                if (IsKeyDown(KEY_ZERO)) {
+                    m_timing_metadata.bpm_test_resolution = 32.0;
+                }
+
                 if (IsKeyDown(KEY_DOWN)) {
                     m_timing_metadata.bpm -= 0.5;
                    if (m_timing_metadata.bpm < 0.0) {
@@ -149,14 +164,14 @@ public:
                     m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
                 }
                 if (m_timing_metadata.current_frame_count_ms_measure_line >= static_cast<uint16_t>(1000.0 *
-                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT)))) {
+                    ((static_cast<double>(TARGET_FRAMERATE) / (m_timing_metadata.bpm_test_resolution * m_timing_metadata.bpm)) / static_cast<double>(SCREEN_HEIGHT)))) {
                     if (m_timing_metadata.measure_line_start.y <= 1.0f) {
                         m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
                         m_timing_metadata.on_beat = 5;
                         PlaySound(m_assets.clap_assist_audio);
                     }
                     m_timing_metadata.measure_line_start.y -= 1.0f + static_cast<float>(m_timing_metadata.current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
-                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / static_cast<double>(SCREEN_HEIGHT)));
+                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / (m_timing_metadata.bpm_test_resolution * static_cast<double>(SCREEN_HEIGHT))));
 
                     m_timing_metadata.measure_line_end.y = m_timing_metadata.measure_line_start.y;
                     m_timing_metadata.current_frame_count_ms_measure_line = 0;
@@ -213,11 +228,6 @@ public:
                 break;
             }
             case game_state_t::bpm_test_screen: {
-                DrawTexture(m_assets.left_down_arrow_rec_texture, SCREEN_WIDTH / 3, 50, WHITE);
-                DrawTexture(m_assets.left_up_arrow_rec_texture, (SCREEN_WIDTH / 3) + 100, 50, WHITE);
-                DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) +  180, 50, WHITE);
-                DrawTexture(m_assets.right_down_arrow_rec_texture, (SCREEN_WIDTH / 3) +  260,  50, WHITE);
-                DrawTexture(m_assets.right_up_arrow_rec_texture, (SCREEN_WIDTH / 3) +  340, 50, WHITE);
                 DrawLineV(m_timing_metadata.measure_line_start, m_timing_metadata.measure_line_end, PURPLE);
 
                 if (m_timing_metadata.on_beat >= 0) {
@@ -225,7 +235,11 @@ public:
                     m_timing_metadata.on_beat--;
                 }
 
-                DrawTextEx(m_assets.font, std::format("[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_timing_metadata.bpm).c_str(), {80,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
+                DrawTextEx(m_assets.font, std::format(
+                    "[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_timing_metadata.bpm).c_str(),
+                                                    {80,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
+                DrawTextEx(m_assets.font, "Press [1] Every Beat\nPress [4] Every Quarter\nPress [8] Every Eighth\nPress [9] Every Sixteenth\nPress [0] Every Thirty Second",
+                     {(SCREEN_WIDTH / 2) - 150,  10}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
                 break;
             }
             case game_state_t::note_playing_test_screen: {
@@ -284,7 +298,6 @@ private:
     }
 
     void load_synth_assets() {
-
        auto detune = [](double x) {
 
             if (x < 0.0) {
@@ -308,13 +321,12 @@ private:
                    (24.1878824391 * std::pow(x, 2.0)) +
                    (0.6717417634 * std::pow(x, 2.0)) + 0.0030115596;
       };
-      m_synth_assets_future = std::async(std::launch::async, [&]() {
+       m_synth_assets_future = std::async(std::launch::async, [&]() {
 
         // Start generating the synth note sounds...
         const size_t PCM_BUFFER_SIZE{44100 * 10};
         uint8_t *pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
         memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
-        std::cout << "About to load midi notes" << std::endl;
         for (midi_note_id_t midi_note_id = 0; midi_note_id < 127;
              midi_note_id++) {
           wave_file_t note_generator;
@@ -404,32 +416,7 @@ private:
           UnloadWave(wave);
         }
         delete[] pcm_buffer;
-#if 0
-          // Start generating the synth note sounds...
-       const size_t PCM_BUFFER_SIZE{44100 * 10};
-       uint8_t* pcm_buffer = new uint8_t[PCM_BUFFER_SIZE];
-       memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
-       for (int32_t midi_note_id  = 0; midi_note_id < 127; midi_note_id++) {
-           wave_file_t note_generator;
-           note_generator.set_bits_per_sample(32);
-           note_generator.set_number_of_channels(1);
-           note_generator.set_sample_rate(44100);
-           memset(pcm_buffer, 0, sizeof(PCM_BUFFER_SIZE));
-           if (!note_generator.generate_wave(wave_type_t::sawtooth | wave_type_t::sine, static_cast<uint32_t>(44100.0 * 0.3),
-                       helper::midi_note_id_to_frequency(midi_note_id), 0.8)) {
-               continue;
-           }
-           size_t length{};
-           if (!note_generator.save(pcm_buffer, length)) {
-               continue;
-           }
-           const Wave wave = LoadWaveFromMemory(".wav", pcm_buffer, static_cast<int32_t>(length));
-           m_assets.note_sounds[midi_note_id] = LoadSoundFromWave(wave);
-           m_assets.note_samples[midi_note_id] = LoadWaveSamples(wave);
-           UnloadWave(wave);
-       }
-       delete[] pcm_buffer;
-#endif
+
         return true;
       });
     }

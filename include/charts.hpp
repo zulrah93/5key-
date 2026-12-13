@@ -17,16 +17,14 @@ static constexpr char* IN_GAME_CHARTS[] = {
 
 struct note_t {
     midi_note_id_t midi_note_id;
-    uint32_t sample_rate;
-    size_t sample_length;
 };
 
 static constexpr bool is_rest(const note_t& note) {
-    return note.sample_length == 0 && note.sample_rate == 0;
+    return note.midi_note_id < 0;
 }
 
 struct chart_t {
-    size_t chart_length;
+    size_t chart_length; // a length of 32 means a division of 32 thirty-second notes...
     double bpm;
     chart_id_t chart_id;
     note_t* notes; // none is equivalent to rest each note has a resolution of 32nd of a beat
@@ -56,7 +54,7 @@ void deinitlize_charts(chart_t* charts) {
     delete[] charts;
 }
 
-void on_playing_chart(const chart_t* current_playing_chart, uint16_t current_tick) {
+void on_playing_chart(const chart_t* current_playing_chart, uint16_t current_tick) { // tick is 1/32 of a bar or beat
     if (nullptr == current_playing_chart) {
         return;
     }
