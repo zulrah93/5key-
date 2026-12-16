@@ -2,7 +2,6 @@
 #define GAME_HPP
 
 #include <timing_metadata_t.hpp>
-#include <assets_t.hpp>
 #include <charts.hpp>
 #include <wave_t.hpp>
 #include <chrono>
@@ -63,6 +62,9 @@ public:
     }
 
     ~rhythm_game_t() {
+        for (auto& chart : m_loaded_charts) {
+            free_chart(chart);
+        }
         UnloadSound(m_assets.clap_assist_audio);
         for (size_t midi_note_id{}; midi_note_id < 127; midi_note_id++) {
             UnloadSound(m_assets.note_sounds[midi_note_id]);
@@ -75,55 +77,11 @@ public:
 
         switch (m_game_state) {
             case game_state_t::menu: {
-                if (!m_key_down && IsKeyDown(KEY_DOWN)) {
-                    m_current_selected_option++;
-                    if  (m_current_selected_option >= MENU_OPTION_COUNT) {
-                        m_current_selected_option = menu_options_t::start_song_selection;
-                    }
-                    m_key_down = true;
-                }
-                else if (!m_key_down && IsKeyDown(KEY_UP)) {
-                    if (m_current_selected_option == menu_options_t::start_song_selection) {
-                        m_current_selected_option = menu_options_t::exit_game;
-                    }
-                    else {
-                        m_current_selected_option--;
-                    }
-                    m_key_down = true;
-                }
-
-                if (IsKeyPressed(KEY_ENTER)) {
-                    switch (m_current_selected_option) {
-                        case menu_options_t::start_song_selection: {
-                            m_game_state = game_state_t::song_selection;
-                            break;
-                        }
-                        case menu_options_t::bpm_test: {
-                            m_timing_metadata.measure_line_start = {0.0f, SCREEN_HEIGHT};
-                            m_timing_metadata.measure_line_end = {SCREEN_WIDTH, SCREEN_HEIGHT };
-                            m_game_state = game_state_t::bpm_test_screen;
-                            break;
-                        }
-                        case menu_options_t::note_playing_test: {
-                            if (!m_assets.synth_assets_loaded) {
-                                m_assets.synth_assets_loaded = m_synth_assets_future.get();
-                            }
-                            m_game_state = game_state_t::note_playing_test_screen;
-                            break;
-                        }
-                        case menu_options_t::exit_game: {
-                            CloseWindow();
-                            break;
-                        }
-                    }
-                }
-
-                if (IsKeyUp(KEY_DOWN) && IsKeyUp(KEY_UP)) {
-                    m_key_down = false;
-                }
+                on_update_menu();
                 break;
             }
             case game_state_t::song_selection: {
+                on_update_song_selection();
                 break;
             }
             case game_state_t::playing: {
@@ -131,69 +89,11 @@ public:
                 break;
             }
             case game_state_t::bpm_test_screen: {
-                uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
-                m_timing_metadata.current_frame_count_ms_measure_line += ms_since_last_frame;
-                if (IsKeyDown(KEY_ONE)) {
-                    m_timing_metadata.bpm_test_resolution = 1.0;
-                }
-                if (IsKeyDown(KEY_FOUR)) {
-                    m_timing_metadata.bpm_test_resolution = 4.0;
-                }
-                if (IsKeyDown(KEY_EIGHT)) {
-                    m_timing_metadata.bpm_test_resolution = 8.0;
-                }
-                if (IsKeyDown(KEY_NINE)) {
-                    m_timing_metadata.bpm_test_resolution = 16.0;
-                }
-                if (IsKeyDown(KEY_ZERO)) {
-                    m_timing_metadata.bpm_test_resolution = 32.0;
-                }
-
-                if (IsKeyDown(KEY_DOWN)) {
-                    m_timing_metadata.bpm -= 0.5;
-                   if (m_timing_metadata.bpm < 0.0) {
-                       m_timing_metadata.bpm = 999.0;
-                   }
-                    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
-                }
-                else if (IsKeyDown(KEY_UP)) {
-                    m_timing_metadata.bpm += 0.5;
-                    if (m_timing_metadata.bpm >= 999.0) {
-                        m_timing_metadata.bpm = 0.0;
-                    }
-                    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
-                }
-                if (m_timing_metadata.current_frame_count_ms_measure_line >= static_cast<uint16_t>(1000.0 *
-                    ((static_cast<double>(TARGET_FRAMERATE) / (m_timing_metadata.bpm_test_resolution * m_timing_metadata.bpm)) / static_cast<double>(SCREEN_HEIGHT)))) {
-                    if (m_timing_metadata.measure_line_start.y <= 1.0f) {
-                        m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
-                        m_timing_metadata.on_beat = 5;
-                        PlaySound(m_assets.clap_assist_audio);
-                    }
-                    m_timing_metadata.measure_line_start.y -= 1.0f + static_cast<float>(m_timing_metadata.current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
-                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / (m_timing_metadata.bpm_test_resolution * static_cast<double>(SCREEN_HEIGHT))));
-
-                    m_timing_metadata.measure_line_end.y = m_timing_metadata.measure_line_start.y;
-                    m_timing_metadata.current_frame_count_ms_measure_line = 0;
-                }
+                on_update_bpm_test();
                 break;
             }
             case game_state_t::note_playing_test_screen: {
-                int32_t key_value = GetKeyPressed();
-                if (key_value == 0) {
-                    key_value = -1;
-                }
-                if (key_value >= 0) {
-                    m_current_midi_note_played = key_value % 128;
-                    m_key_down = true;
-                }
-
-                if (m_key_down && (m_current_midi_note_played >= 0)) {
-                    m_key_down = false;
-                    m_timing_metadata.osc_draw_frames_left = 30;
-                    PlaySound(m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)]);
-                }
-
+                on_update_note_playing_test();
                 break;
             }
             default: {
@@ -208,68 +108,19 @@ public:
         DrawFPS(0, 0);
         switch (m_game_state) {
             case game_state_t::menu: {
-                //Draw menu
-                DrawTextEx(m_assets.font, "5key++", {MENU_X_POSITION, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
-                DrawTextEx(m_assets.font, "Start Song Selection",
-                            {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250},
-                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::start_song_selection) ? GREEN : BLACK);
-                DrawTextEx(m_assets.font, "BPM Clap Assist Test", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 40},
-                           MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::bpm_test) ? GREEN : BLACK);
-                DrawTextEx(m_assets.font, "Sound Play Note Test", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 80},
-                           MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::note_playing_test) ? GREEN : BLACK);
-                DrawTextEx(m_assets.font, "Exit", {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 300 + 120},
-                            MEDIUM_TEXT_FONT, 0.0, (m_current_selected_option == menu_options_t::exit_game) ? GREEN : BLACK);
-
-                //Draw arrows for visual appeal
-                DrawTexture(m_assets.left_up_arrow_texture, 10, 50, WHITE);
-                DrawTexture(m_assets.right_up_arrow_texture, SCREEN_WIDTH - 100, 50, WHITE);
-                DrawTexture(m_assets.left_down_arrow_texture, 10,  SCREEN_HEIGHT - 200, WHITE);
-                DrawTexture(m_assets.right_down_arrow_texture, SCREEN_WIDTH - 100, SCREEN_HEIGHT - 200, WHITE);
+                on_render_menu();
                 break;
             }
             case game_state_t::bpm_test_screen: {
-                DrawLineV(m_timing_metadata.measure_line_start, m_timing_metadata.measure_line_end, PURPLE);
-
-                if (m_timing_metadata.on_beat >= 0) {
-                    DrawTexture(m_assets.center_arrow_rec_texture, (SCREEN_WIDTH / 3) + 180, (SCREEN_HEIGHT / 2) - 80, WHITE);
-                    m_timing_metadata.on_beat--;
-                }
-
-                DrawTextEx(m_assets.font, std::format(
-                    "[Up Arrow To Increase BPM] [      BPM: {:.2f}      ] [Down Arrow To Decrease BPM]", m_timing_metadata.bpm).c_str(),
-                                                    {80,  (SCREEN_HEIGHT / 2) + 80}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
-                DrawTextEx(m_assets.font, "Press [1] Every Beat\nPress [4] Every Quarter\nPress [8] Every Eighth\nPress [9] Every Sixteenth\nPress [0] Every Thirty Second",
-                     {(SCREEN_WIDTH / 2) - 150,  10}, REGULAR_TEXT_FONT + 10, 0.0, BLACK);
+                on_render_bpm_test();
                 break;
             }
             case game_state_t::note_playing_test_screen: {
-
-                DrawTextEx(m_assets.font,
-                    (m_current_midi_note_played == -1) ? "No Note is Currently Playing..."
-                                : std::format("Playing Midi Note Id: {}", m_current_midi_note_played).c_str(),
-                     {(SCREEN_WIDTH / 2) - 250, (SCREEN_HEIGHT / 2) - 80}, MEDIUM_TEXT_FONT, 0.0, PURPLE);
-
-                DrawTextEx(m_assets.font, std::format("", m_current_midi_note_played).c_str(),
-                     {(SCREEN_WIDTH / 2) - 250, (SCREEN_HEIGHT / 2) - 80}, REGULAR_TEXT_FONT, 0.0, PURPLE);
-
-                if (m_timing_metadata.osc_draw_frames_left > 0) {
-                    render_current_note_waveform_playing();
-                    m_timing_metadata.osc_draw_frames_left--;
-                }
-                else {
-                    m_current_midi_note_played = -1;
-                }
+                on_render_note_playing_test();
                 break;
             }
             case game_state_t::song_selection: {
-                DrawTextEx(m_assets.font, "Song Selection:", {MENU_X_POSITION - 200, MENU_Y_TITLE_POSITION}, LARGE_TEXT_FONT, 0.0, PURPLE);
-                int32_t y{};
-                for (auto& song_title : IN_GAME_CHARTS) {
-                    DrawTextEx(m_assets.font, song_title,
-                           {MENU_X_POSITION - 80, MENU_Y_TITLE_POSITION + 250.0f + y},
-                           MEDIUM_TEXT_FONT, 0.0, BLACK);
-                    y += 120;
-                }
+                on_render_song_selection();
                 break;
             }
             case game_state_t::playing: {
@@ -421,13 +272,65 @@ private:
       });
     }
 
+    void load_charts() {
+        chart_t c_scale_chart{};
+        c_scale_chart.bpm = 120.0;
+        size_t chart_length{(8 * 8) + (4 * 8)}; // 8 quarter notes and 4 quarter rests
+        initialize_chart(chart_length,  c_scale_chart);
+        size_t index{};
+        while (index < chart_length) {
+            c_scale_chart.notes[index].midi_note_id = 72; // C5
+            c_scale_chart.notes[index].note_length = 8;
+            const size_t prior_index = index;
+            for (++index; index <= (prior_index + 8); index++) {
+                c_scale_chart.notes[index].midi_note_id = -1;
+            }
+        }
+        m_loaded_charts.push_back(c_scale_chart);
+
+        chart_t faster_c_scale_chart{};
+        faster_c_scale_chart.bpm = 222.2;
+        initialize_chart(chart_length,  faster_c_scale_chart);
+        index = 0;
+        while (index < chart_length) {
+            faster_c_scale_chart.notes[index].midi_note_id = 72; // C5
+            faster_c_scale_chart.notes[index].note_length = 8;
+            const size_t prior_index = index;
+            for (++index; index <= (prior_index + 8); index++) {
+                faster_c_scale_chart.notes[index].midi_note_id = -1;
+            }
+        }
+        m_loaded_charts.push_back(faster_c_scale_chart);
+    }
+
+    void on_update_menu();
+
+    void on_update_song_selection();
+
+    void on_update_bpm_test();
+
+    void on_update_note_playing_test();
+
+    void on_render_menu();
+
+    void on_render_bpm_test();
+
+    void on_render_note_playing_test();
+
+    void on_render_song_selection();
+
     game_state_t m_game_state;
-    uint8_t m_current_selected_option;
+    uint8_t m_current_selected_option; // Reused for various menus to avoid multiple vars
     bool m_key_down;
     assets_t m_assets;
     midi_note_id_t m_current_midi_note_played{-1};
     timing_metadata_t m_timing_metadata;
     std::future<bool> m_synth_assets_future;
+    std::vector<chart_t> m_loaded_charts;
+    int64_t m_current_chart_index_playing{-1};
 };
+
+#include <on_update.hpp>
+#include <on_render.hpp>
 
 #endif

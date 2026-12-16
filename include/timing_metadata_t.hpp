@@ -15,6 +15,7 @@ struct timing_metadata_t {
     double bpm_test_resolution;
     Vector2 measure_line_start;
     Vector2 measure_line_end;
+    uint16_t current_32nd_tick;
 };
 
 #endif

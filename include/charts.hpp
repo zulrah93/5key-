@@ -1,6 +1,7 @@
 #ifndef CHARTS_HPP
 #define CHARTS_HPP
 
+#include <assets_t.hpp>
 #include <cstring>
 #include <cstdint>
 
@@ -8,15 +9,17 @@ using chart_id_t = uint16_t;
 using midi_note_id_t = int32_t;
 
 static constexpr char* IN_GAME_CHARTS[] = {
-    "Arabian Riff",
     "C scale",
     "Faster C scale"
 };
+
+static constexpr size_t CHARTS_SIZE{2};
 
 // Charts amd their interface and format will be placed here
 
 struct note_t {
     midi_note_id_t midi_note_id;
+    size_t note_length; // if 5 for example the length of a note is 5/32 of a beat
 };
 
 static constexpr bool is_rest(const note_t& note) {
@@ -42,29 +45,19 @@ void free_chart(chart_t& chart) {
     chart.notes = nullptr;
 }
 
-void initialize_charts(size_t number_of_charts, chart_t* charts) {
-    charts = new chart_t[number_of_charts];
-    //TODO: Setup charts
-}
-
-void deinitlize_charts(chart_t* charts) {
-    if (nullptr == charts) {
-        return;
-    }
-    delete[] charts;
-}
-
-void on_playing_chart(const chart_t* current_playing_chart, uint16_t current_tick) { // tick is 1/32 of a bar or beat
+void on_playing_chart(const chart_t* current_playing_chart, uint16_t current_32nd_tick, assets_t& global_assets) { // tick is 1/32 of a bar or beat
     if (nullptr == current_playing_chart) {
         return;
     }
-    if (current_tick >= current_playing_chart->chart_length) {
+    if (current_32nd_tick >= current_playing_chart->chart_length) {
         return;
     }
-    if (is_rest(current_playing_chart->notes[current_tick])) {
+    const note_t& current_note = current_playing_chart->notes[current_32nd_tick];
+    if (is_rest(current_note)) {
         return;
     }
 
+    PlaySound(global_assets.note_sounds[current_note.midi_note_id]);
 }
 
 #endif
