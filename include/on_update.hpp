@@ -75,11 +75,7 @@ void rhythm_game_t::on_update_song_selection() {
 }
 
 void rhythm_game_t::on_update_bpm_test() {
-  uint16_t ms_since_last_frame =
-      std::chrono::duration_cast<std::chrono::milliseconds>(
-          std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms)
-          .count();
-  m_timing_metadata.current_frame_count_ms_measure_line += ms_since_last_frame;
+
   if (IsKeyDown(KEY_ONE)) {
     m_timing_metadata.bpm_test_resolution = 1.0;
   }
@@ -150,6 +146,10 @@ void rhythm_game_t::on_update_note_playing_test() {
     PlaySound(
         m_assets.note_sounds[static_cast<size_t>(m_current_midi_note_played)]);
   }
+}
+
+void rhythm_game_t::on_update_playing_song() {
+
 }
 
 #endif

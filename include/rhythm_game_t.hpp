@@ -55,6 +55,7 @@ public:
         InitAudioDevice();
         m_assets.clap_assist_audio = LoadSound("assets/GameplayAssist clap.ogg");
         load_synth_assets();
+        load_charts();
         m_timing_metadata = {};
         m_timing_metadata.frame_delta_ms = std::chrono::steady_clock::now();
         m_timing_metadata.bpm = 80.0;
@@ -74,7 +75,9 @@ public:
     }
 
     void on_update() {
-
+        m_timing_metadata.ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
+        m_timing_metadata.frame_delta_ms = std::chrono::steady_clock::now();
+        m_timing_metadata.current_frame_count_ms += m_timing_metadata.ms_since_last_frame;
         switch (m_game_state) {
             case game_state_t::menu: {
                 on_update_menu();
@@ -85,7 +88,7 @@ public:
                 break;
             }
             case game_state_t::playing: {
-
+                on_update_playing_song();
                 break;
             }
             case game_state_t::bpm_test_screen: {
@@ -102,9 +105,6 @@ public:
         }
     }
     void on_render() {
-        uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
-        m_timing_metadata.frame_delta_ms = std::chrono::steady_clock::now();
-        m_timing_metadata.current_frame_count_ms += ms_since_last_frame;
         DrawFPS(0, 0);
         switch (m_game_state) {
             case game_state_t::menu: {
@@ -275,28 +275,35 @@ private:
     void load_charts() {
         chart_t c_scale_chart{};
         c_scale_chart.bpm = 120.0;
-        size_t chart_length{(8 * 8) + (4 * 8)}; // 8 quarter notes and 4 quarter rests
+        size_t chart_length{8 * 8  + 8}; // 8 quarter notes and 4 quarter rests
         initialize_chart(chart_length,  c_scale_chart);
         size_t index{};
+        midi_note_id_t start_midi_note{72}; // C5;
+
         while (index < chart_length) {
-            c_scale_chart.notes[index].midi_note_id = 72; // C5
+            c_scale_chart.notes[index].midi_note_id = start_midi_note; // C5
             c_scale_chart.notes[index].note_length = 8;
+            start_midi_note += 2;
             const size_t prior_index = index;
-            for (++index; index <= (prior_index + 8); index++) {
+            for (index = prior_index+1; index < (prior_index + 9); index++) {
                 c_scale_chart.notes[index].midi_note_id = -1;
             }
         }
         m_loaded_charts.push_back(c_scale_chart);
 
+
         chart_t faster_c_scale_chart{};
+        c_scale_chart.bpm = 120.0;
         faster_c_scale_chart.bpm = 222.2;
         initialize_chart(chart_length,  faster_c_scale_chart);
         index = 0;
+        start_midi_note = 72; // C5
         while (index < chart_length) {
-            faster_c_scale_chart.notes[index].midi_note_id = 72; // C5
+            faster_c_scale_chart.notes[index].midi_note_id = start_midi_note; // C5
             faster_c_scale_chart.notes[index].note_length = 8;
+            start_midi_note += 2;
             const size_t prior_index = index;
-            for (++index; index <= (prior_index + 8); index++) {
+            for (index = prior_index+1; index < (prior_index + 9); index++) {
                 faster_c_scale_chart.notes[index].midi_note_id = -1;
             }
         }
@@ -310,6 +317,8 @@ private:
     void on_update_bpm_test();
 
     void on_update_note_playing_test();
+
+    void on_update_playing_song();
 
     void on_render_menu();
 

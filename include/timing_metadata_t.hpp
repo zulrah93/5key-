@@ -7,6 +7,7 @@
 
 struct timing_metadata_t {
     std::chrono::time_point<std::chrono::steady_clock> frame_delta_ms;
+    uint16_t ms_since_last_frame;
     uint16_t current_frame_count_ms;
     uint16_t current_frame_count_ms_measure_line;
     int16_t on_beat;
