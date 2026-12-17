@@ -150,6 +150,8 @@ void rhythm_game_t::on_update_note_playing_test() {
 
 void rhythm_game_t::on_update_playing_song() {
    auto& current_chart = m_loaded_charts[m_current_chart_index_playing];
+
+   on_playing_chart(current_chart, m_timing_metadata.current_32nd_tick, m_assets);
    if (m_timing_metadata.current_frame_count_ms >= static_cast<uint16_t>(1000.0 * ((static_cast<double>(TARGET_FRAMERATE) /
                                    (32.0 *
                                     current_chart.bpm)) /

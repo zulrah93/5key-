@@ -274,38 +274,44 @@ private:
 
     void load_charts() {
         chart_t c_scale_chart{};
-        c_scale_chart.bpm = 120.0;
-        size_t chart_length{8 * 8  + 8}; // 8 quarter notes and 4 quarter rests
+        c_scale_chart.bpm = 80.0;
+        size_t chart_length{(8*32) * 2}; // 8 quarter notes and 4 quarter rests
         initialize_chart(chart_length,  c_scale_chart);
         size_t index{};
         midi_note_id_t start_midi_note{72}; // C5;
-
+        size_t prior_index = index;
         while (index < chart_length) {
-            c_scale_chart.notes[index].midi_note_id = start_midi_note; // C5
-            c_scale_chart.notes[index].note_length = 8;
-            start_midi_note += 2;
-            const size_t prior_index = index;
-            for (index = prior_index+1; index < (prior_index + 9); index++) {
-                c_scale_chart.notes[index].midi_note_id = -1;
+          //  start_midi_note = 72;
+            size_t prior_index = index;
+            for (index; index < (prior_index + 32); index++) {
+                c_scale_chart.notes[index] = start_midi_note;
             }
+            prior_index = index;
+            for (index = prior_index+1; index < (prior_index + 32); index++) {
+                c_scale_chart.notes[index] = -1;
+            }
+            start_midi_note += 2;
         }
         m_loaded_charts.push_back(c_scale_chart);
 
 
         chart_t faster_c_scale_chart{};
-        c_scale_chart.bpm = 120.0;
         faster_c_scale_chart.bpm = 222.2;
         initialize_chart(chart_length,  faster_c_scale_chart);
         index = 0;
-        start_midi_note = 72; // C5
         while (index < chart_length) {
-            faster_c_scale_chart.notes[index].midi_note_id = start_midi_note; // C5
-            faster_c_scale_chart.notes[index].note_length = 8;
-            start_midi_note += 2;
-            const size_t prior_index = index;
-            for (index = prior_index+1; index < (prior_index + 9); index++) {
-                faster_c_scale_chart.notes[index].midi_note_id = -1;
+            start_midi_note = 72; // C5
+            size_t prior_index = index;
+            for (index; index < (prior_index + 32); index++) {
+                faster_c_scale_chart.notes[index] = start_midi_note;
+             //   start_midi_note += 2;
             }
+            prior_index = index;
+            for (index = prior_index+1; index < (prior_index + 32); index++) {
+                faster_c_scale_chart.notes[index] = -1;
+            }
+
+            start_midi_note += 2;
         }
         m_loaded_charts.push_back(faster_c_scale_chart);
     }
