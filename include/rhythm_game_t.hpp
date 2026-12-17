@@ -245,7 +245,7 @@ private:
           configuration.oscillator_g.osc_to_modulate =
               oscillator_selection_t::none_selected;
 
-          const size_t synth_sample_size = static_cast<uint32_t>(44100.0 * 0.4);
+          const size_t synth_sample_size = static_cast<uint32_t>(44100.0 * 0.6);
 
           configuration.apply_bitcrusher_effect = false;
 
@@ -281,7 +281,6 @@ private:
         midi_note_id_t start_midi_note{72}; // C5;
         size_t prior_index = index;
         while (index < chart_length) {
-          //  start_midi_note = 72;
             size_t prior_index = index;
             for (index; index < (prior_index + 32); index++) {
                 c_scale_chart.notes[index] = start_midi_note;
@@ -299,12 +298,11 @@ private:
         faster_c_scale_chart.bpm = 222.2;
         initialize_chart(chart_length,  faster_c_scale_chart);
         index = 0;
+        start_midi_note = 72; // C5
         while (index < chart_length) {
-            start_midi_note = 72; // C5
             size_t prior_index = index;
             for (index; index < (prior_index + 32); index++) {
                 faster_c_scale_chart.notes[index] = start_midi_note;
-             //   start_midi_note += 2;
             }
             prior_index = index;
             for (index = prior_index+1; index < (prior_index + 32); index++) {

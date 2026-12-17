@@ -113,6 +113,7 @@ void rhythm_game_t::on_update_bpm_test() {
     if (m_timing_metadata.measure_line_start.y <= 1.0f) {
       m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
       m_timing_metadata.on_beat = 5;
+
       PlaySound(m_assets.clap_assist_audio);
     }
     m_timing_metadata.measure_line_start.y -=

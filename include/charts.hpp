@@ -43,7 +43,7 @@ void on_playing_chart(const chart_t& current_playing_chart, uint16_t current_32n
 
     const midi_note_id_t& current_note = current_playing_chart.notes[current_32nd_tick];
 
-    if ((current_note < 0) || (current_note > 127)) {
+    if ((current_note <= 0) || (current_note > 127)) {
         return;
     }
 
