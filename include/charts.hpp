@@ -36,7 +36,7 @@ struct chart_t {
 void initialize_chart(size_t length, chart_t& new_chart) {
     new_chart.chart_length = length;
     new_chart.notes = new note_t[length];
-    memset(new_chart.notes, 0, new_chart.chart_length * sizeof(new_chart));
+    memset(new_chart.notes, 0, new_chart.chart_length * sizeof(note_t));
 }
 
 void free_chart(chart_t& chart) {
