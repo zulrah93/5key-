@@ -1,7 +1,7 @@
 #ifndef ON_UPDATE_HPP
 #define ON_UPDATE_HPP
 
-void rhythm_game_t::on_update_menu() {
+inline void rhythm_game_t::on_update_menu() {
   if (!m_key_down && IsKeyDown(KEY_DOWN)) {
     m_current_selected_option++;
     if (m_current_selected_option >= MENU_OPTION_COUNT) {
@@ -48,7 +48,7 @@ void rhythm_game_t::on_update_menu() {
   }
 }
 
-void rhythm_game_t::on_update_song_selection() {
+inline void rhythm_game_t::on_update_song_selection() {
   if (!m_key_down && IsKeyDown(KEY_DOWN)) {
     m_current_selected_option++;
     if (m_current_selected_option >= CHARTS_SIZE) {
@@ -74,64 +74,55 @@ void rhythm_game_t::on_update_song_selection() {
   }
 }
 
-void rhythm_game_t::on_update_bpm_test() {
+inline void rhythm_game_t::on_update_bpm_test() {
+ uint16_t ms_since_last_frame = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_timing_metadata.frame_delta_ms).count();
+                m_timing_metadata.current_frame_count_ms_measure_line += ms_since_last_frame;
+                if (IsKeyDown(KEY_ONE)) {
+                    m_timing_metadata.bpm_test_resolution = 1.0;
+                }
+                if (IsKeyDown(KEY_FOUR)) {
+                    m_timing_metadata.bpm_test_resolution = 4.0;
+                }
+                if (IsKeyDown(KEY_EIGHT)) {
+                    m_timing_metadata.bpm_test_resolution = 8.0;
+                }
+                if (IsKeyDown(KEY_NINE)) {
+                    m_timing_metadata.bpm_test_resolution = 16.0;
+                }
+                if (IsKeyDown(KEY_ZERO)) {
+                    m_timing_metadata.bpm_test_resolution = 32.0;
+                }
 
-  if (IsKeyDown(KEY_ONE)) {
-    m_timing_metadata.bpm_test_resolution = 1.0;
-  }
-  if (IsKeyDown(KEY_FOUR)) {
-    m_timing_metadata.bpm_test_resolution = 4.0;
-  }
-  if (IsKeyDown(KEY_EIGHT)) {
-    m_timing_metadata.bpm_test_resolution = 8.0;
-  }
-  if (IsKeyDown(KEY_NINE)) {
-    m_timing_metadata.bpm_test_resolution = 16.0;
-  }
-  if (IsKeyDown(KEY_ZERO)) {
-    m_timing_metadata.bpm_test_resolution = 32.0;
-  }
+                if (IsKeyDown(KEY_DOWN)) {
+                    m_timing_metadata.bpm -= 0.5;
+                   if (m_timing_metadata.bpm < 0.0) {
+                       m_timing_metadata.bpm = 999.0;
+                   }
+                    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
+                }
+                else if (IsKeyDown(KEY_UP)) {
+                    m_timing_metadata.bpm += 0.5;
+                    if (m_timing_metadata.bpm >= 999.0) {
+                        m_timing_metadata.bpm = 0.0;
+                    }
+                    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
+                }
+                if (m_timing_metadata.current_frame_count_ms_measure_line >= static_cast<uint16_t>(1000.0 *
+                    ((static_cast<double>(TARGET_FRAMERATE) / (m_timing_metadata.bpm_test_resolution * m_timing_metadata.bpm)) / static_cast<double>(SCREEN_HEIGHT)))) {
+                    if (m_timing_metadata.measure_line_start.y <= 1.0f) {
+                        m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
+                        m_timing_metadata.on_beat = 5;
+                        PlaySound(m_assets.clap_assist_audio);
+                    }
+                    m_timing_metadata.measure_line_start.y -= 1.0f + static_cast<float>(m_timing_metadata.current_frame_count_ms_measure_line) /  static_cast<float>(1000.0 *
+                    ((static_cast<double>(TARGET_FRAMERATE) / m_timing_metadata.bpm) / (m_timing_metadata.bpm_test_resolution * static_cast<double>(SCREEN_HEIGHT))));
 
-  if (IsKeyDown(KEY_DOWN)) {
-    m_timing_metadata.bpm -= 0.5;
-    if (m_timing_metadata.bpm < 0.0) {
-      m_timing_metadata.bpm = 999.0;
-    }
-    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
-  } else if (IsKeyDown(KEY_UP)) {
-    m_timing_metadata.bpm += 0.5;
-    if (m_timing_metadata.bpm >= 999.0) {
-      m_timing_metadata.bpm = 0.0;
-    }
-    m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
-  }
-  if (m_timing_metadata.current_frame_count_ms_measure_line >=
-      static_cast<uint16_t>(1000.0 * ((static_cast<double>(TARGET_FRAMERATE) /
-                                       (m_timing_metadata.bpm_test_resolution *
-                                        m_timing_metadata.bpm)) /
-                                      static_cast<double>(SCREEN_HEIGHT)))) {
-    if (m_timing_metadata.measure_line_start.y <= 1.0f) {
-      m_timing_metadata.measure_line_start.y = SCREEN_HEIGHT;
-      m_timing_metadata.on_beat = 5;
-
-      PlaySound(m_assets.clap_assist_audio);
-    }
-    m_timing_metadata.measure_line_start.y -=
-        1.0f + static_cast<float>(
-                   m_timing_metadata.current_frame_count_ms_measure_line) /
-                   static_cast<float>(1000.0 *
-                                      ((static_cast<double>(TARGET_FRAMERATE) /
-                                        m_timing_metadata.bpm) /
-                                       (m_timing_metadata.bpm_test_resolution *
-                                        static_cast<double>(SCREEN_HEIGHT))));
-
-    m_timing_metadata.measure_line_end.y =
-        m_timing_metadata.measure_line_start.y;
-    m_timing_metadata.current_frame_count_ms_measure_line = 0;
-  }
+                    m_timing_metadata.measure_line_end.y = m_timing_metadata.measure_line_start.y;
+                    m_timing_metadata.current_frame_count_ms_measure_line = 0;
+                }
 }
 
-void rhythm_game_t::on_update_note_playing_test() {
+inline void rhythm_game_t::on_update_note_playing_test() {
   int32_t key_value = GetKeyPressed();
   if (key_value == 0) {
     key_value = -1;

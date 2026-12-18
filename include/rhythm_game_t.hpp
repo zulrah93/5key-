@@ -2,7 +2,6 @@
 #define GAME_HPP
 
 #include <timing_metadata_t.hpp>
-#include <charts.hpp>
 #include <wave_t.hpp>
 #include <chrono>
 
@@ -15,6 +14,16 @@ static constexpr size_t MEDIUM_TEXT_FONT{40};
 static constexpr size_t REGULAR_TEXT_FONT{20};
 static constexpr size_t MENU_X_POSITION{(SCREEN_WIDTH/3) + 128};
 static constexpr size_t MENU_Y_TITLE_POSITION{40};
+static constexpr size_t RECEPT_WIDTH{100};
+static constexpr size_t RECEPT_HEIGHT{RECEPT_WIDTH};
+static constexpr size_t RECEPT_Y_OFFSET{(SCREEN_HEIGHT / 2) - RECEPT_HEIGHT};
+static constexpr size_t LEFT_DOWN_X_POS{220};
+static constexpr size_t LEFT_UP_X_POS{420};
+static constexpr size_t CENTER_X_POS{620};
+static constexpr size_t RIGHT_DOWN_X_POS{820};
+static constexpr size_t RIGHT_UP_X_POS{1020};
+
+#include <charts.hpp>
 
 enum game_state_t : uint8_t {
     menu = 0,
@@ -38,6 +47,7 @@ class rhythm_game_t {
 public:
     rhythm_game_t() : m_game_state{game_state_t::menu}, m_current_selected_option{menu_options_t::start_song_selection},
                                                                                 m_key_down{false} {
+        srand(time(nullptr));
         m_assets.font = LoadFont("assets/GohuFontuni14NerdFont-Regular.ttf");
         // Arrows
         m_assets.center_arrow_texture = LoadTexture("assets/center.png");
@@ -124,6 +134,7 @@ public:
                 break;
             }
             case game_state_t::playing: {
+                on_render_playing_song();
                 break;
             }
             default: {
@@ -282,12 +293,14 @@ private:
         size_t prior_index = index;
         while (index < chart_length) {
             size_t prior_index = index;
+            const note_type_t note_type = static_cast<note_type_t>(rand() % 5);
             for (index; index < (prior_index + 32); index++) {
-                c_scale_chart.notes[index] = start_midi_note;
+                c_scale_chart.notes[index].note_id = start_midi_note;
+                c_scale_chart.notes[index].note_type = note_type;
             }
             prior_index = index;
             for (index = prior_index+1; index < (prior_index + 32); index++) {
-                c_scale_chart.notes[index] = -1;
+                c_scale_chart.notes[index].note_id = -1;
             }
             start_midi_note += 2;
         }
@@ -301,12 +314,14 @@ private:
         start_midi_note = 72; // C5
         while (index < chart_length) {
             size_t prior_index = index;
+            const note_type_t note_type = static_cast<note_type_t>(rand() % 5);
             for (index; index < (prior_index + 32); index++) {
-                faster_c_scale_chart.notes[index] = start_midi_note;
+                faster_c_scale_chart.notes[index].note_id = start_midi_note;
+                faster_c_scale_chart.notes[index].note_type = note_type;
             }
             prior_index = index;
             for (index = prior_index+1; index < (prior_index + 32); index++) {
-                faster_c_scale_chart.notes[index] = -1;
+                faster_c_scale_chart.notes[index].note_id = -1;
             }
 
             start_midi_note += 2;
@@ -331,6 +346,8 @@ private:
     void on_render_note_playing_test();
 
     void on_render_song_selection();
+
+    void on_render_playing_song();
 
     game_state_t m_game_state;
     uint8_t m_current_selected_option; // Reused for various menus to avoid multiple vars

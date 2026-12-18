@@ -1,7 +1,8 @@
 #ifndef ON_RENDER_HPP
 #define ON_RENDER_HPP
 
-void rhythm_game_t::on_render_menu() {
+
+inline void rhythm_game_t::on_render_menu() {
   // Draw menu
   DrawTextEx(m_assets.font, "5key++", {MENU_X_POSITION, MENU_Y_TITLE_POSITION},
              LARGE_TEXT_FONT, 0.0, PURPLE);
@@ -36,7 +37,7 @@ void rhythm_game_t::on_render_menu() {
               SCREEN_HEIGHT - 200, WHITE);
 }
 
-void rhythm_game_t::on_render_bpm_test() {
+inline void rhythm_game_t::on_render_bpm_test() {
   DrawLineV(m_timing_metadata.measure_line_start,
             m_timing_metadata.measure_line_end, PURPLE);
 
@@ -60,7 +61,7 @@ void rhythm_game_t::on_render_bpm_test() {
              BLACK);
 }
 
-void rhythm_game_t::on_render_note_playing_test() {
+inline void rhythm_game_t::on_render_note_playing_test() {
   DrawTextEx(
       m_assets.font,
       (m_current_midi_note_played == -1)
@@ -82,7 +83,7 @@ void rhythm_game_t::on_render_note_playing_test() {
   }
 }
 
-void rhythm_game_t::on_render_song_selection() {
+inline void rhythm_game_t::on_render_song_selection() {
   DrawTextEx(m_assets.font,
              "Song Selection:", {MENU_X_POSITION - 200, MENU_Y_TITLE_POSITION},
              LARGE_TEXT_FONT, 0.0, PURPLE);
@@ -95,6 +96,110 @@ void rhythm_game_t::on_render_song_selection() {
                (m_current_selected_option == index) ? GREEN : BLACK);
     y += 120;
   }
+}
+
+inline void rhythm_game_t::on_render_playing_song() {
+    //Draw the square receptacles
+    DrawRectangleLines(LEFT_DOWN_X_POS, RECEPT_Y_OFFSET, RECEPT_WIDTH, RECEPT_HEIGHT, (m_timing_metadata.left_down_draw_frames_left > 0) ? GREEN : PURPLE);
+    DrawRectangleLines(LEFT_UP_X_POS, RECEPT_Y_OFFSET, RECEPT_WIDTH, RECEPT_HEIGHT, (m_timing_metadata.left_up_draw_frames_left > 0) ? GREEN :  PURPLE);
+    DrawRectangleLines(CENTER_X_POS, RECEPT_Y_OFFSET, RECEPT_WIDTH, RECEPT_HEIGHT, (m_timing_metadata.center_draw_frames_left > 0) ? GREEN :  PURPLE);
+    DrawRectangleLines(RIGHT_DOWN_X_POS, RECEPT_Y_OFFSET, RECEPT_WIDTH, RECEPT_HEIGHT, (m_timing_metadata.right_down_draw_frames_left > 0) ? GREEN :  PURPLE);
+    DrawRectangleLines(RIGHT_UP_X_POS, RECEPT_Y_OFFSET, RECEPT_WIDTH, RECEPT_HEIGHT, (m_timing_metadata.right_up_draw_frames_left > 0) ? GREEN :  PURPLE);
+
+    auto& current_playing_chart = m_loaded_charts[m_current_chart_index_playing];
+
+    if (m_timing_metadata.current_32nd_tick >= current_playing_chart.chart_length) {
+        return;
+    }
+
+    if (m_timing_metadata.left_up_draw_frames_left > 0) {
+        DrawTexture(m_assets.left_up_arrow_texture, LEFT_UP_X_POS + 10, RECEPT_Y_OFFSET + 10, WHITE);
+        m_timing_metadata.left_up_draw_frames_left--;
+    }
+
+    if (m_timing_metadata.right_up_draw_frames_left > 0) {
+        DrawTexture(m_assets.right_up_arrow_texture, RIGHT_UP_X_POS + 10, RECEPT_Y_OFFSET + 10, WHITE);
+        m_timing_metadata.right_up_draw_frames_left--;
+    }
+
+    if (m_timing_metadata.center_draw_frames_left > 0) {
+        DrawTexture(m_assets.center_arrow_texture, CENTER_X_POS + 10, RECEPT_Y_OFFSET + 10, WHITE);
+        m_timing_metadata.center_draw_frames_left--;
+    }
+
+    if (m_timing_metadata.left_down_draw_frames_left > 0) {
+        DrawTexture(m_assets.left_down_arrow_texture, LEFT_DOWN_X_POS + 10, RECEPT_Y_OFFSET + 10, WHITE);
+        m_timing_metadata.left_down_draw_frames_left--;
+    }
+
+    if (m_timing_metadata.right_down_draw_frames_left > 0) {
+        DrawTexture(m_assets.right_down_arrow_texture, RIGHT_DOWN_X_POS + 10, RECEPT_Y_OFFSET + 10, WHITE);
+        m_timing_metadata.right_down_draw_frames_left--;
+    }
+
+    const note_t& current_note = current_playing_chart.notes[m_timing_metadata.current_32nd_tick];
+
+    if ((current_note.note_id <= 0) || (current_note.note_id > 127)) {
+        m_timing_metadata.left_up_draw_frames_left = 0;
+        m_timing_metadata.right_down_draw_frames_left = 0;
+        m_timing_metadata.center_draw_frames_left = 0;
+        m_timing_metadata.left_down_draw_frames_left = 0;
+        m_timing_metadata.right_down_draw_frames_left = 0;
+        m_timing_metadata.right_up_draw_frames_left = 0;
+        return;
+    }
+
+    switch (current_note.note_type) {
+        case note_type_t::left_up: {
+            m_timing_metadata.left_up_draw_frames_left = 5;
+            m_timing_metadata.right_down_draw_frames_left = 0;
+            m_timing_metadata.center_draw_frames_left = 0;
+            m_timing_metadata.left_down_draw_frames_left = 0;
+            m_timing_metadata.right_up_draw_frames_left = 0;
+            break;
+        };
+        case note_type_t::right_up: {
+            m_timing_metadata.right_up_draw_frames_left = 5;
+            m_timing_metadata.left_up_draw_frames_left = 0;
+            m_timing_metadata.right_down_draw_frames_left = 0;
+            m_timing_metadata.center_draw_frames_left = 0;
+            m_timing_metadata.left_down_draw_frames_left = 0;
+            break;
+        }
+        case note_type_t::center: {
+            m_timing_metadata.center_draw_frames_left = 5;
+            m_timing_metadata.right_up_draw_frames_left = 0;
+            m_timing_metadata.left_up_draw_frames_left = 0;
+            m_timing_metadata.left_down_draw_frames_left = 0;
+            m_timing_metadata.right_down_draw_frames_left = 0;
+            break;
+        }
+        case note_type_t::left_down: {
+            m_timing_metadata.left_down_draw_frames_left = 5;
+            m_timing_metadata.right_up_draw_frames_left = 0;
+            m_timing_metadata.left_up_draw_frames_left = 0;
+            m_timing_metadata.center_draw_frames_left = 0;
+            m_timing_metadata.right_down_draw_frames_left = 0;
+            break;
+        }
+        case note_type_t::right_down: {
+            m_timing_metadata.right_down_draw_frames_left = 5;
+            m_timing_metadata.right_up_draw_frames_left = 0;
+            m_timing_metadata.left_up_draw_frames_left = 0;
+            m_timing_metadata.center_draw_frames_left = 0;
+            m_timing_metadata.left_down_draw_frames_left = 0;
+            break;
+        }
+        default: {
+            m_timing_metadata.right_down_draw_frames_left = 0;
+            m_timing_metadata.right_up_draw_frames_left = 0;
+            m_timing_metadata.left_up_draw_frames_left = 0;
+            m_timing_metadata.center_draw_frames_left = 0;
+            m_timing_metadata.left_down_draw_frames_left = 0;
+            break;
+        }
+    }
+
 }
 
 #endif
